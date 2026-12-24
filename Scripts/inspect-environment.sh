@@ -16,9 +16,9 @@ run() { "$@" 2>/dev/null || true; }
   append "> 由 \`Scripts/inspect-environment.sh\` 自动采集，仅包含非敏感硬件与工具链信息。"
   append ""
   kv "采集时间 (UTC)" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
-  kv "Runner 名称" "$(safe "${GITHUB_RUNNER_NAME:-}")"
+  kv "Runner 名称" "$(safe "${RUNNER_NAME:-}")"
   kv "Runner 架构" "$(run uname -m)"
-  kv "GitHub Actions 标签" "$(safe "${RUNNER_LABELS:-}")"
+  kv "Runner 环境" "$(safe "${RUNNER_ENVIRONMENT:-}")"
 } > "$OUT"
 
 section "macOS 系统"
@@ -105,15 +105,18 @@ try:
     for rt, devs in d.get("devices",{}).items():
         if "SimRuntime.iOS-" not in rt and "SimRuntime.watchOS-" not in rt:
             continue
-        ver=rt.split("-")[-1]
+        parts=rt.split("SimRuntime.")[-1].split("-")
+        plat=parts[0]
+        ver=".".join(parts[1:])
+        label=f"{plat} {ver}"
         for dev in devs:
             if not dev.get("isAvailable"): continue
             name=dev.get("name","")
             if not any(k in name for k in ("iPhone ","iPad","Apple Watch")): continue
-            key=(name,ver)
+            key=(name,label)
             if key in seen: continue
             seen.add(key)
-            print(f"| {name} | {ver} | available |")
+            print(f"| {name} | {label} | available |")
 except Exception:
     pass
 ' || true)"

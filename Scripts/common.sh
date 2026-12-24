@@ -47,10 +47,10 @@ candidates = []
 for runtime, devices in data.get("devices", {}).items():
     if "com.apple.CoreSimulator.SimRuntime.iOS-" not in runtime:
         continue
-    ver = runtime.split("iOS-")[-1]
+    ver = runtime.split("iOS-")[-1].replace("-", ".")
     for d in devices:
         if d.get("isAvailable") and d.get("name", "").startswith("iPhone "):
-            candidates.append((int(re.sub(r"[^0-9]", "", ver) or 0), ver, d["name"], d["udid"]))
+            candidates.append((tuple(int(x) for x in ver.split(".")), ver, d["name"], d["udid"]))
 if not candidates:
     sys.exit("未找到可用的 iPhone 模拟器")
 candidates.sort(key=lambda x: (x[0], x[2]), reverse=True)
@@ -67,10 +67,10 @@ candidates = []
 for runtime, devices in data.get("devices", {}).items():
     if "com.apple.CoreSimulator.SimRuntime.watchOS-" not in runtime:
         continue
-    ver = runtime.split("watchOS-")[-1]
+    ver = runtime.split("watchOS-")[-1].replace("-", ".")
     for d in devices:
         if d.get("isAvailable") and "Apple Watch" in d.get("name", ""):
-            candidates.append((int(re.sub(r"[^0-9]", "", ver) or 0), ver, d["name"], d["udid"]))
+            candidates.append((tuple(int(x) for x in ver.split(".")), ver, d["name"], d["udid"]))
 if not candidates:
     sys.exit("未找到可用的 Apple Watch 模拟器")
 candidates.sort(key=lambda x: (x[0], x[2]), reverse=True)
@@ -87,10 +87,10 @@ candidates = []
 for runtime, devices in data.get("devices", {}).items():
     if "com.apple.CoreSimulator.SimRuntime.iOS-" not in runtime:
         continue
-    ver = runtime.split("iOS-")[-1]
+    ver = runtime.split("iOS-")[-1].replace("-", ".")
     for d in devices:
         if d.get("isAvailable") and d.get("name", "").startswith("iPad"):
-            candidates.append((int(re.sub(r"[^0-9]", "", ver) or 0), ver, d["name"], d["udid"]))
+            candidates.append((tuple(int(x) for x in ver.split(".")), ver, d["name"], d["udid"]))
 if not candidates:
     sys.exit("未找到可用的 iPad 模拟器")
 candidates.sort(key=lambda x: (x[0], x[2]), reverse=True)

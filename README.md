@@ -141,18 +141,23 @@ gh run download RUN_ID
 | `build-macos.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，ad-hoc 签名，产出 `AppleDevPlayground-macOS.zip` 与 `.dmg`；4/4 `CounterStoreMacTests` 通过，[Run 51547532352](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547532352)（约 1 分 36 秒） |
 | `build-ios.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，产出模拟器 `.app` Zip；3/3 单元测试 + 2/2 XCUITest 通过（`testCounterFlowWithScreenshots`、`testNavigationToAbout`，采集 4 张真实截图附件），[Run 51547539041](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547539041)（约 9 分 38 秒） |
 | `build-watchos.yml` | ✅ 已验证 | watchOS 模拟器 `.app` 构建成功并上传，[Run 51546517204](https://github.com/Qiqee/apple-dev-playground/actions/runs/51546517204)（约 1 分 52 秒） |
-| `simulator-test.yml` | 🔄 修复后复测中 | 首轮因 `simctl bootstatus -b` 阻塞超过 6 分钟导致 15 分钟超时；已移除阻塞并复测 |
-| `full-test.yml` | 🔄 回归测试中 | 已启用 `pipefail`，避免 `tee` 掩盖测试失败 |
+| `simulator-test.yml` | ✅ 已验证 | `** TEST SUCCEEDED **`，3/3 单元测试 + 2/2 XCUITest 通过；真实采集 `01-simctl-initial.png`、`02-light-mode.png`、`03-dark-mode.png` 和 4 张 XCUITest 交互截图，[Run 51551191033](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551191033)（约 13 分钟，移除 `bootstatus -b` 阻塞后通过） |
+| `full-test.yml`（修复前记录） | ❌ 未通过 | [Run 51551212479](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551212479) 结论为 `cancelled`：环境 / macOS / iOS / watchOS 4 个 Job 通过，模拟器 Job 因测试前手动 `simctl boot` 导致编译争用，超过 15 分钟超时取消（已定位原因并修复，复验见最新提交后的运行） |
+| `build-macos.yml`（pipefail 加固后） | ✅ 已验证 | 启用 `set -o pipefail` 后单元测试仍通过，[Run 51551942023](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551942023)（约 3 分钟） |
 | `release-ios-testflight.yml` | ⏸ 未验证 | 需要付费 Apple Developer Program、证书 / Profile / API Key Secrets 与受保护 Environment；本项目未购买、未发布 |
 
-### XCUITest 真实截图附件（`build-ios.yml` · Run 51547539041）
+### 真实运行截图（Run 51551191033 · `simulator-test.yml`）
 
-下载 `ios-logs-and-tests` Artifact 中的 `logs/iOSTests.xcresult`，或用 `xcrun xcresulttool export attachments` 导出以下真实附件：
+以下截图由 `xcrun simctl io screenshot` 与 XCUITest `XCTAttachment` 在 iPhone Air（iOS 26.5 Simulator）上真实采集，下载 `simulator-screenshots` Artifact 即可查看：
 
-- `01-initial-light` — 首次启动浅色模式计数器界面
-- `02-after-increment` — 点击「+1」后计数递增
-- `03-after-reset` — 点击重置后归零
-- `04-settings-sheet` — 导航至设置/关于页
+| 文件 | 内容 |
+| --- | --- |
+| `01-simctl-initial.png` | 首次启动浅色模式，计数 0，显示应用版本 / iOS 26.5 / x86_64 |
+| `02-light-mode.png` | 浅色模式界面 |
+| `03-dark-mode.png` | 深色模式界面（真实切换 `simctl ui appearance dark`） |
+| `xcuitest-attachments/` | `01-initial-light`（计数 0）、`02-after-increment`（点击两次 +1，计数 2）、`03-after-reset`（重置归零）、`04-settings-sheet`（进入设置页） |
+
+> `build-ios.yml` 的 `ios-logs-and-tests` Artifact 中也包含同名 XCUITest 截图附件（位于 `logs/iOSTests.xcresult`）。
 
 ## 十三、官方参考资料
 

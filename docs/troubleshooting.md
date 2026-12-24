@@ -1,12 +1,18 @@
 # 故障排查
 
-## 1. 模拟器启动超时
+## 1. 模拟器测试在 15 分钟上限处超时
 
-默认使用标准免费 `macos-26-intel` Runner（4 核 / 14 GB 内存），首次启动模拟器可能较慢。脚本动态选择可用 iPhone 模拟器 UDID 并调用 `simctl boot`，再由 `xcodebuild test` 等待就绪。若仍超时，可重跑 `simulator-test.yml`，或通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64，3 核 / 7 GB，同样是标准免费 Runner）。
+默认使用标准免费 `macos-26-intel` Runner（4 核 / 14 GB 内存）。实测对比（均以 `xcodebuild` stderr 墙钟时间戳为准）：
 
-## 2. 模拟器启动超时（bootstatus 阻塞）
+- **提前手动 `simctl boot`**：模拟器冷启动与 `xcodebuild` 编译并发争抢 CPU/IO，`xcodebuild test` 光编译阶段就耗时 **8~10.5 分钟**，总脚本耗时 12.5 分钟以上，在 `full-test.yml` 中触发 15 分钟超时（Run `51551212479`，`cancelled`）。
+- **不提前手动 `simctl boot`**：由 `xcodebuild test` 先全力编译（约 30 秒）再串行启动模拟器并安装测试，整个 `test` 实测约 **7 分 38 秒**（`build-ios.yml` Run `51547539041`）。
 
-`xcrun simctl bootstatus -b` 在免费 Intel Runner 上可能等待超过 6 分钟，导致 15 分钟 Job 超时。现已改为 `xcrun simctl boot` + `xcodebuild test` 自动等待设备就绪，避免阻塞。
+因此 `Scripts/simulator-test.sh` 不在测试前手动 `boot`，并加上 `-parallel-testing-enabled NO` 避免克隆模拟器、`NSUnbufferedIO=YES` 保证日志实时输出。若仍偶发超时，可重跑 `simulator-test.yml`，或通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64，3 核 / 7 GB，同样是标准免费 Runner）。
+
+## 2. `simctl bootstatus -b` 与管道缓冲陷阱
+
+- `xcrun simctl bootstatus -b` 在免费 Intel Runner 上可能阻塞超过 6 分钟，禁止使用。
+- `xcodebuild ... | tee log` 必须配合 `set -o pipefail`（否则 `xcodebuild` 失败会被 `tee` 的退出码 0 掩盖），并建议设置 `NSUnbufferedIO=YES`，否则 stdout 被块缓冲，GitHub 日志会出现数分钟“无输出”的假象。分析真实耗时应优先看 stderr（如 `appintentsmetadataprocessor`、`xcodebuild[...]`）的时间戳。
 
 ## 3. XcodeGen 安装失败
 

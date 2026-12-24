@@ -46,7 +46,7 @@ jobs:
           retention-days: 3
 
   ios:
-    name: iOS / iPadOS 构建与单元测试
+    name: iOS / iPadOS 构建
     runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     needs: environment
@@ -78,6 +78,7 @@ jobs:
           path: |
             build/screenshots/
             build/logs/
+            build/simulator-test/TestResults.xcresult
           if-no-files-found: warn
           retention-days: 3
 
