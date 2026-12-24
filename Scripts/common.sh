@@ -7,7 +7,6 @@ XCODEGEN_VERSION="2.49.1"
 install_xcodegen() {
   # 优先使用官方 GitHub Release 预编译二进制（秒级完成），避免 Homebrew 从源码编译耗时 10+ 分钟
   local bin_dir="${RUNNER_TEMP:-/tmp}/adp-tools"
-  local dest="$bin_dir/xcodegen"
   mkdir -p "$bin_dir"
   local url="https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip"
   local archive="$bin_dir/xcodegen.artifactbundle.zip"
@@ -17,8 +16,7 @@ install_xcodegen() {
   local extracted="$bin_dir/xcodegen.artifactbundle/xcodegen-${XCODEGEN_VERSION}-macosx/bin/xcodegen"
   test -f "$extracted" || { echo "ERROR: XcodeGen 二进制解压失败"; return 1; }
   chmod +x "$extracted"
-  cp "$extracted" "$dest"
-  echo "$dest"
+  echo "$extracted"
 }
 
 generate_project() {
@@ -28,6 +26,7 @@ generate_project() {
   else
     XCODEGEN_BIN="$(install_xcodegen)"
   fi
+  echo "==> XcodeGen 路径: $XCODEGEN_BIN"
   "$XCODEGEN_BIN" generate --spec project.yml
   echo "==> 工程生成完成: AppleDevPlayground.xcodeproj ($("$XCODEGEN_BIN" --version))"
 }
