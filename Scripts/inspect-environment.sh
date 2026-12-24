@@ -58,7 +58,7 @@ kv "XcodeGen 版本" "$(if command -v xcodegen >/dev/null 2>&1; then run xcodege
 section "已安装 SDK"
 append '| SDK 名称 | 路径 |'
 append '| --- | --- |'
-SDK_LIST="$(run xcodebuild -showsdks | run grep -E '^\s+-sdk ' | run awk '{print $2}' || true)"
+SDK_LIST="$(run xcodebuild -showsdks | run grep -oE '(macosx|iphoneos|iphonesimulator|watchos|watchsimulator|xros|xrsimulator|driverkit)[0-9]+\.[0-9]+' | run sort -u || true)"
 if [[ -n "$SDK_LIST" ]]; then
   while IFS= read -r sdk; do
     [[ -z "$sdk" ]] && continue
@@ -71,15 +71,23 @@ fi
 section "已安装 Simulator Runtime"
 append '| 平台 | 版本 | 状态 |'
 append '| --- | --- | --- |'
-RUNTIME_LIST="$(run xcrun simctl list runtimes | run grep -E '^com\.apple\.CoreSimulator\.SimRuntime' || true)"
-if [[ -n "$RUNTIME_LIST" ]]; then
-  while IFS= read -r line; do
-    [[ -z "$line" ]] && continue
-    platform="$(printf '%s' "$line" | sed -E 's/.*SimRuntime\.([^-]+)-.*/\1/')"
-    version="$(printf '%s' "$line" | sed -E 's/.*\(([0-9.]+)\).*/\1/')"
-    status="$(printf '%s' "$line" | sed -E 's/.*\) - (.*)$/\1/')"
-    append "| $platform | $version | $status |"
-  done <<< "$RUNTIME_LIST"
+RUNTIMES_JSON="$(run xcrun simctl list runtimes -j)"
+if [[ -n "$RUNTIMES_JSON" ]] && command -v python3 >/dev/null 2>&1; then
+  RUNTIME_ROWS="$(printf '%s' "$RUNTIMES_JSON" | python3 -c '
+import json,sys
+try:
+    d=json.load(sys.stdin)
+    for r in d.get("runtimes",[]):
+        ident=r.get("identifier","")
+        plat=ident.split("SimRuntime.")[-1]
+        name=plat.split("-")[0]
+        ver=r.get("version","")
+        st="available" if r.get("isAvailable") else "unavailable"
+        print(f"| {name} | {ver} | {st} |")
+except Exception:
+    pass
+' || true)"
+  if [[ -n "$RUNTIME_ROWS" ]]; then append "$RUNTIME_ROWS"; else append "| (未获取到) | (未获取到) | (未获取到) |"; fi
 else
   append "| (未获取到) | (未获取到) | (未获取到) |"
 fi
@@ -87,14 +95,29 @@ fi
 section "可用 iPhone / iPad / Apple Watch 模拟器"
 append '| 设备名称 | 系统版本 | 状态 |'
 append '| --- | --- | --- |'
-DEVICE_LIST="$(run xcrun simctl list devices available | run grep -E 'iPhone|iPad|Apple Watch' | sed -E 's/^    //' || true)"
-if [[ -n "$DEVICE_LIST" ]]; then
-  while IFS= read -r line; do
-    [[ -z "$line" ]] && continue
-    name="$(printf '%s' "$line" | sed -E 's/ \([A-F0-9-]+\).*//')"
-    os="$(printf '%s' "$line" | sed -E 's/.*\(([0-9.]+)\).*/\1/')"
-    append "| $name | $os | available |"
-  done <<< "$DEVICE_LIST"
+DEVICES_JSON="$(run xcrun simctl list devices available -j)"
+if [[ -n "$DEVICES_JSON" ]] && command -v python3 >/dev/null 2>&1; then
+  DEVICE_ROWS="$(printf '%s' "$DEVICES_JSON" | python3 -c '
+import json,sys
+try:
+    d=json.load(sys.stdin)
+    seen=set()
+    for rt, devs in d.get("devices",{}).items():
+        if "SimRuntime.iOS-" not in rt and "SimRuntime.watchOS-" not in rt:
+            continue
+        ver=rt.split("-")[-1]
+        for dev in devs:
+            if not dev.get("isAvailable"): continue
+            name=dev.get("name","")
+            if not any(k in name for k in ("iPhone ","iPad","Apple Watch")): continue
+            key=(name,ver)
+            if key in seen: continue
+            seen.add(key)
+            print(f"| {name} | {ver} | available |")
+except Exception:
+    pass
+' || true)"
+  if [[ -n "$DEVICE_ROWS" ]]; then append "$DEVICE_ROWS"; else append "| (未获取到) | (未获取到) | (未获取到) |"; fi
 else
   append "| (未获取到) | (未获取到) | (未获取到) |"
 fi
