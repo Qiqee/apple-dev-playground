@@ -9,7 +9,13 @@
 
 因此 `Scripts/simulator-test.sh` 不在测试前手动 `boot`，并加上 `-parallel-testing-enabled NO` 避免克隆模拟器、`NSUnbufferedIO=YES` 保证日志实时输出。若仍偶发超时，可重跑 `simulator-test.yml`，或通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64，3 核 / 7 GB，同样是标准免费 Runner）。
 
-**注意：测试结束后模拟器会被关闭。** 实测（Run `51562249872` / `51562258071`，提交 `cdff8de`）确认 `xcodebuild test` 通过后会把**它自己启动的**模拟器自动关机；如果脚本随后直接执行 `simctl ui` / `simctl install`，会报 `SimError code=405: Unable to lookup in current state: Shutdown`（退出码 149）。因此脚本在测试通过后先重新 `simctl boot`，并用有上限（150 秒）的状态轮询确认进入 `Booted` 再截图。
+**注意：测试结束后模拟器会被关闭，且同一 Job 内「测试 + 重开机截图」极易超过 15 分钟。**
+
+- 实测（Run `51562249872` / `51562258071`，提交 `cdff8de`）确认 `xcodebuild test` 通过后会把**它自己启动的**模拟器自动关机；直接执行 `simctl ui` / `simctl install` 会报 `SimError code=405: Unable to lookup in current state: Shutdown`（退出码 149）。
+- 补上「测试后重新 `boot`」后（提交 `e8c43ef`），Run `51566887904`（`simulator-test.yml`）与 `51566895885`（`full-test.yml`）里 `xcodebuild test` 均在 646–766 秒全绿、重开机约 20 秒进入 `Booted`，但 `Booted` 只代表内核启动完成，SpringBoard / installd 尚未就绪，随后的 `install`/`launch` 又阻塞 176–196 秒，叠加后仍撞上 15 分钟 Job 上限被取消。
+- 最终方案（第 3 次修复）：把 `simulator-test.yml` 与 `full-test.yml` 的模拟器环节拆成两个**并行独立 Job**（各自在独立的云端 Mac VM 上运行、各自拥有独立的 15 分钟超时预算，互不抢占 CPU）：
+  - `simulator-uitest`（`Scripts/simulator-test.sh`）：只跑 `xcodebuild test`（780 秒硬超时保护）并导出 XCUITest 附件（30 秒硬超时），产物为 `uitest-screenshots` 和 `simulator-test-results`。
+  - `simulator-screenshots`（`Scripts/simulator-screenshots.sh`）：只做 `xcodebuild build`（约 1~2 分钟）再启动模拟器，先用带超时的 `simctl ui` 探测确认 SpringBoard 真正可响应，再 `install` / `launch` / 深浅色截图；每条 `simctl` 命令都经过 `Scripts/common.sh` 的 `run_with_timeout` 强制超时与有界重试，产物为 `simulator-screenshots`。
 
 ## 2. `simctl bootstatus -b` 与管道缓冲陷阱
 

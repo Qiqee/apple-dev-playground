@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# 模拟器自动化测试（XCTest 单元测试 + XCUITest 交互与截图附件）
+# 说明：本脚本只跑 xcodebuild test 并导出 XCUITest 附件；simctl 独立安装与深浅色截图由
+#       Scripts/simulator-screenshots.sh 在并行独立 Job（另一台全新云端 Mac）中完成，
+#       避免「单次 test 10~13 分钟 + 测试后二次冷启动安装 3~5 分钟」叠加超过 15 分钟硬上限。
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
@@ -10,13 +14,9 @@ SIM_UDID="${SIM_REST%%|*}"
 SIM_OS="${SIM_REST#*|}"
 echo "==> 自动选择 iPhone 模拟器: $SIM_NAME ($SIM_UDID, iOS $SIM_OS)"
 
-BUNDLE_ID=""
 cleanup() {
-  # 无论成功或失败都关闭模拟器，避免遗留 DTServiceHub 等孤儿进程拖慢 Job 收尾
-  if [[ -n "$BUNDLE_ID" ]]; then
-    xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
-  fi
-  xcrun simctl shutdown "$SIM_UDID" >/dev/null 2>&1 || true
+  # xcodebuild test 结束后模拟器通常已被它自己关闭；这里只做有硬超时的兜底关机，绝不卡死收尾
+  run_with_timeout 15 xcrun simctl shutdown "$SIM_UDID" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -25,11 +25,13 @@ LOG_DIR="build/logs"
 SHOT_DIR="build/screenshots"
 mkdir -p "$BUILD_DIR" "$LOG_DIR" "$SHOT_DIR"
 
-# 不提前手动 simctl boot：实测在 4 核 Intel 免费 Runner 上提前开机与编译并发争抢 CPU/IO，
-# 会把编译从约 75 秒拉长到 8~10 分钟。交给 xcodebuild test 先编译、再自行管理模拟器。
+# 不提前手动 simctl boot：避免冷启动与编译争抢 CPU/IO。交给 xcodebuild test 串行管理模拟器。
+# 780 秒（13 分钟）硬超时：覆盖实测 553~766 秒的 test 区间，同时为导出与上传 .xcresult 预留约 100 秒，
+# 保证极端慢速时以 failure 正常收尾上传日志，而不是被 15 分钟 Job 上限强杀为 cancelled。
 T_START="$(date +%s)"
-echo "==> 编译并运行测试（模拟器生命周期由 xcodebuild 管理）"
-NSUnbufferedIO=YES xcodebuild \
+echo "==> 编译并运行单元测试与 XCUITest（模拟器生命周期由 xcodebuild 管理）"
+export NSUnbufferedIO=YES
+run_with_timeout 780 xcodebuild \
   -project AppleDevPlayground.xcodeproj \
   -scheme AppleDevPlaygroundiOS \
   -configuration Debug \
@@ -42,63 +44,14 @@ NSUnbufferedIO=YES xcodebuild \
   CODE_SIGNING_REQUIRED=NO \
   test 2>&1 | tee "$LOG_DIR/simulator-test.log"
 
-echo "==> xcodebuild test 通过，累计耗时 $(($(date +%s) - T_START)) 秒"
+echo "==> xcodebuild test 全部通过，累计耗时 $(($(date +%s) - T_START)) 秒"
 
-APP_PATH="$BUILD_DIR/DerivedData/Build/Products/Debug-iphonesimulator/Apple Dev Playground.app"
-BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")"
-
-# 实测 xcodebuild test 结束后会把它自己启动的模拟器关闭（simctl 报 code=405 state: Shutdown），
-# 因此这里重新开机（此时编译已完成，不会争用资源），并用有上限的轮询确认进入 Booted。
-echo "==> 重新启动模拟器以采集独立运行截图"
-BOOT_WAIT=0
-while true; do
-  # 若 xcodebuild 触发的异步关机仍处于 Shutting Down，单次 boot 会被拒绝；每轮重试 boot 直到状态机接受
-  xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 || true
-  SIM_STATE="$(xcrun simctl list devices -j | python3 -c "
-import json, sys
-d = json.load(sys.stdin)
-for devs in d.get('devices', {}).values():
-    for dev in devs:
-        if dev.get('udid') == '$SIM_UDID':
-            print(dev.get('state', 'Unknown'))
-            sys.exit(0)
-print('Unknown')
-" 2>/dev/null || echo Unknown)"
-  if [[ "$SIM_STATE" == "Booted" ]]; then
-    break
-  fi
-  sleep 3
-  BOOT_WAIT=$((BOOT_WAIT + 3))
-  if [[ "$BOOT_WAIT" -ge 150 ]]; then
-    echo "ERROR: 模拟器在 150 秒内未进入 Booted（当前状态: $SIM_STATE）" >&2
-    exit 1
-  fi
-done
-echo "==> 模拟器已进入 Booted（额外等待 ${BOOT_WAIT} 秒）"
-
-echo "==> 安装应用并启动: $BUNDLE_ID"
-xcrun simctl ui "$SIM_UDID" appearance light
-xcrun simctl install "$SIM_UDID" "$APP_PATH"
-xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID"
-
-sleep 3
-xcrun simctl io "$SIM_UDID" screenshot "$SHOT_DIR/01-simctl-initial.png"
-
-echo "==> 浅色模式 UI 截图"
-xcrun simctl ui "$SIM_UDID" appearance light
-sleep 2
-xcrun simctl io "$SIM_UDID" screenshot "$SHOT_DIR/02-light-mode.png"
-
-echo "==> 深色模式 UI 截图"
-xcrun simctl ui "$SIM_UDID" appearance dark
-sleep 2
-xcrun simctl io "$SIM_UDID" screenshot "$SHOT_DIR/03-dark-mode.png"
-
+# 导出 XCUITest 交互截图附件（30 秒硬超时保护；即使导出异常也保留已上传的 .xcresult）
 if [[ -d "$BUILD_DIR/TestResults.xcresult" ]]; then
-  xcrun xcresulttool export attachments \
+  echo "==> 导出 XCUITest 截图附件"
+  run_with_timeout 30 xcrun xcresulttool export attachments \
     --path "$BUILD_DIR/TestResults.xcresult" \
-    --output-path "$SHOT_DIR/xcuitest-attachments" || echo "警告: 导出 XCUITest 附件失败（不影响上方 simctl 截图）"
+    --output-path "$SHOT_DIR/xcuitest-attachments" || echo "警告: 导出 XCUITest 附件超时或失败（完整 .xcresult 仍会上传到 simulator-test-results）"
 fi
 
-echo "==> 模拟器测试与截图全部完成"
-ls -lh "$SHOT_DIR"/*.png 2>/dev/null || true
+echo "==> 模拟器测试脚本完成（总耗时 $(($(date +%s) - T_START)) 秒）"

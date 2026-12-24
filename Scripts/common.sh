@@ -31,6 +31,35 @@ generate_project() {
   echo "==> 工程生成完成: AppleDevPlayground.xcodeproj ($("$XCODEGEN_BIN" --version))"
 }
 
+# 带硬超时的命令执行器（macOS 默认无 GNU timeout，用 Python 实现；超时杀掉整个进程组避免残留 simctl）
+run_with_timeout() {
+  local limit="$1"
+  shift
+  python3 -c '
+import os, signal, subprocess, sys
+limit = float(sys.argv[1])
+cmd = sys.argv[2:]
+proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, start_new_session=True)
+def kill_group(*_args):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+signal.signal(signal.SIGTERM, kill_group)
+signal.signal(signal.SIGINT, kill_group)
+try:
+    sys.exit(proc.wait(timeout=limit))
+except subprocess.TimeoutExpired:
+    print("ERROR: 命令超过 %.0f 秒未完成，已强制终止: %s ..." % (limit, " ".join(cmd[:4])), file=sys.stderr, flush=True)
+    kill_group()
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        pass
+    sys.exit(124)
+' "$limit" "$@"
+}
+
 # 自动递增 Build Number（基于 GitHub Actions 运行序号 + 可选偏移）
 resolve_build_number() {
   local base="${BUILD_NUMBER_BASE:-1}"

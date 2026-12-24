@@ -44,7 +44,7 @@ flowchart LR
 | `build-macos.yml` | 编译 macOS SwiftUI 应用、生成 .app / zip / dmg、单元测试 | 否 |
 | `build-ios.yml` | 编译 iOS / iPadOS 模拟器应用与单元测试 | 否 |
 | `build-watchos.yml` | 编译 watchOS 模拟器应用 | 否 |
-| `simulator-test.yml` | 启动 iPhone 模拟器、安装、XCUITest 点击/重置、浅色/深色截图 | 否 |
+| `simulator-test.yml` | 拆为两个并行独立 Job：单元测试 + XCUITest 点击/重置交互截图；以及安装、启动、浅色/深色截图 | 否 |
 | `full-test.yml` | 一键执行全平台验证 | 否 |
 | `release-ios-testflight.yml` | 真机 Release 签名、TestFlight 上传 / Ad Hoc 导出 | **是** |
 
@@ -77,7 +77,7 @@ gh run download RUN_ID
   - 未签名/未公证应用受 Gatekeeper 限制，首次打开需手动在「系统设置 → 隐私与安全性」放行。**不要关闭系统安全保护机制**；正式分发请加入 Apple Developer Program 并公证。
 - **下载 iOS 模拟器应用**：Artifacts → `ios-simulator-app`。注意这是模拟器 `.app`，**不能安装到实体 iPhone**。
 - **下载 watchOS 模拟器应用**：Artifacts → `watchos-simulator-app`（`build-watchos.yml`）。
-- **查看模拟器截图**：Artifacts → `simulator-screenshots`（`simulator-test.yml`），包含初始界面、浅色模式、深色模式及 XCUITest 交互附件；`build-ios.yml` 的 XCUITest 截图附件位于 `ios-logs-and-tests/logs/iOSTests.xcresult` 及构建日志中。
+- **查看模拟器截图**：在 `simulator-test.yml` 或 `full-test.yml` 的 Run 页面底部下载两个 Artifacts：`simulator-screenshots`（`simctl` 独立运行采集的初始、浅色、深色 3 张界面截图）与 `uitest-screenshots`（XCUITest 点击/重置交互产生的 4 张截图附件）。历史版本曾合并在一个 Job 里上传同名目录，详见第十二节各 Run 说明。
 
 ## 七、修改应用源代码
 
@@ -121,7 +121,7 @@ gh run download RUN_ID
 
 > 以下结果均来自真实 GitHub Actions Run（2026-12-24，标准免费 `macos-26-intel` Runner），未执行项目明确标注「未验证」。
 
-### 实测云端 Mac 环境（`inspect-macos.yml` · [Run 51542107982](https://github.com/Qiqee/apple-dev-playground/actions/runs/51542107982)）
+### 实测云端 Mac 环境（`inspect-macos.yml` · [Run 51566903922](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566903922)，早期另见 [Run 51542107982](https://github.com/Qiqee/apple-dev-playground/actions/runs/51542107982)）
 
 | 项目 | 实测值 |
 | --- | --- |
@@ -131,19 +131,20 @@ gh run download RUN_ID
 | Xcode / Swift | Xcode 26.6 (17F113)，Swift 6.3.3 (swift-driver 1.148.6) |
 | SDK | MacOSX26.5 / iPhoneSimulator26.5 / WatchSimulator26.5 |
 | 工具 | Homebrew 7.0.21，Git 2.55.0，XcodeGen 2.49.1（官方预编译包） |
-| 预装模拟器 | iPhone 17 系列 / iPhone Air、iPad Pro M5、Apple Watch Series 11 / Ultra 3 / SE 3（iOS 26.2/26.5、watchOS 26.2/26.4/26.5） |
+| 预装模拟器 | iPhone 17 系列 / iPhone Air / 16e、iPad Pro M5、Apple Watch Series 11 / Ultra 3 / SE 3（Runtime：iOS 26.2/26.4.1/26.5、watchOS 26.2/26.4/26.5） |
 
 ### 工作流验证结论
 
 | 工作流 | 状态 | 真实结果与 Run 链接 |
 | --- | --- | --- |
-| `inspect-macos.yml` | ✅ 已验证 | 生成 `environment-report.md` + Job Summary + Artifact，[Run 51542107982](https://github.com/Qiqee/apple-dev-playground/actions/runs/51542107982)（约 1 分 39 秒） |
+| `inspect-macos.yml` | ✅ 已验证 | 生成 `environment-report.md` + Job Summary + Artifact；修复设备版本与 Runner 名称显示后再次验证通过：[Run 51566903922](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566903922)（提交 `e8c43ef`，墙钟约 3 分 46 秒，含排队）；早期运行 [Run 51542107982](https://github.com/Qiqee/apple-dev-playground/actions/runs/51542107982)（约 1 分 39 秒） |
 | `build-macos.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，ad-hoc 签名，产出 `AppleDevPlayground-macOS.zip` 与 `.dmg`；4/4 `CounterStoreMacTests` 通过，[Run 51547532352](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547532352)（约 1 分 36 秒） |
 | `build-ios.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，产出模拟器 `.app` Zip；3/3 单元测试 + 2/2 XCUITest 通过（`testCounterFlowWithScreenshots`、`testNavigationToAbout`，采集 4 张真实截图附件），[Run 51547539041](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547539041)（约 9 分 38 秒） |
 | `build-watchos.yml` | ✅ 已验证 | watchOS 模拟器 `.app` 构建成功并上传，[Run 51546517204](https://github.com/Qiqee/apple-dev-playground/actions/runs/51546517204)（约 1 分 52 秒） |
 | `simulator-test.yml` | ✅ 已验证 | `** TEST SUCCEEDED **`，3/3 单元测试 + 2/2 XCUITest 通过；真实采集 `01-simctl-initial.png`、`02-light-mode.png`、`03-dark-mode.png` 和 4 张 XCUITest 交互截图，[Run 51551191033](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551191033)（约 13 分钟，移除 `bootstatus -b` 阻塞后通过） |
 | `full-test.yml`（首次尝试） | ❌ 未通过 | [Run 51551212479](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551212479) 结论为 `cancelled`：环境 / macOS / iOS / watchOS 4 个 Job 通过，模拟器 Job 因测试前手动 `simctl boot` 导致编译争用，超过 15 分钟超时取消 |
-| `simulator-test.yml` / `full-test.yml`（移除测试前手动 boot 后） | ⚠️ 测试通过、截图步骤失败 | [Run 51562249872](https://github.com/Qiqee/apple-dev-playground/actions/runs/51562249872)（`xcodebuild test` 613 秒全绿）与 [Run 51562258071](https://github.com/Qiqee/apple-dev-playground/actions/runs/51562258071)（`xcodebuild test` 553 秒全绿，其余 4 个 Job 也全部成功）：均已消除超时；但 `xcodebuild test` 结束后会自动关闭它启动的模拟器，导致随后的截图命令报 `SimError 405 (Shutdown)`。已在后续提交补上测试后重新 `simctl boot` + 有界等待，复验结果见最新行 |
+| `simulator-test.yml` / `full-test.yml`（移除测试前手动 boot 后） | ⚠️ 测试通过、截图步骤失败 | [Run 51562249872](https://github.com/Qiqee/apple-dev-playground/actions/runs/51562249872)（`xcodebuild test` 613 秒全绿）与 [Run 51562258071](https://github.com/Qiqee/apple-dev-playground/actions/runs/51562258071)（`xcodebuild test` 553 秒全绿，其余 4 个 Job 也全部成功）：均已消除超时；但 `xcodebuild test` 结束后会自动关闭它启动的模拟器，导致随后的截图命令报 `SimError 405 (Shutdown)`。已在后续提交补上测试后重新 `simctl boot` + 有界等待，复验结果见下一行 |
+| `simulator-test.yml` / `full-test.yml`（测试后重开机方案，`e8c43ef`） | ⚠️ 测试与截图均已真实产出，但 Job 超 15 分钟被取消 | [Run 51566887904](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566887904)（`cancelled`，墙钟约 17 分 53 秒）：`xcodebuild test` 766 秒全绿，重开机约 20 秒进入 `Booted`，但 SpringBoard/installd 未就绪导致后续 `simctl` 阻塞至超时；[Run 51566895885](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566895885)（`cancelled`，墙钟约 22 分 23 秒）：`环境检测`、`macOS`、`iOS`、`watchOS` 4 个 Job 全部 `success`（其中 `iOS` 与 `watchOS` 验证了新的计数同步 Swift 代码编译通过）；模拟器 Job `xcodebuild test` 646 秒全绿、3 张 simctl 截图与 4 张 XCUITest 附件均已真实生成上传（已下载人工核对），但收尾前撞上 15 分钟上限。根因是「单次 test 10.8~12.8 分钟 + 测试后二次冷启动安装 3~5 分钟」串行叠加超过 900 秒。随后（第 3 次修复）改为拆分为两个并行独立 Job 并为每条 `simctl` 加硬超时，复验结果见后续最新记录 |
 | `build-macos.yml`（pipefail 加固后） | ✅ 已验证 | 启用 `set -o pipefail` 后单元测试仍通过，[Run 51551942023](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551942023)（约 3 分钟） |
 | `release-ios-testflight.yml` | ⏸ 未验证 | 需要付费 Apple Developer Program、证书 / Profile / API Key Secrets 与受保护 Environment；本项目未购买、未发布 |
 
@@ -156,7 +157,7 @@ gh run download RUN_ID
 | `01-simctl-initial.png` | 首次启动浅色模式，计数 0，显示应用版本 / iOS 26.5 / x86_64 |
 | `02-light-mode.png` | 浅色模式界面 |
 | `03-dark-mode.png` | 深色模式界面（真实切换 `simctl ui appearance dark`） |
-| `xcuitest-attachments/` | `01-initial-light`（计数 0）、`02-after-increment`（点击两次 +1，计数 2）、`03-after-reset`（重置归零）、`04-settings-sheet`（进入设置页） |
+| `xcuitest-attachments/`（新版拆分后位于 `uitest-screenshots` Artifact） | 4 张交互截图，逻辑名依次为 `01-initial-light`（计数 0）、`02-after-increment`（点击两次 +1，计数 2）、`03-after-reset`（重置归零）、`04-settings-sheet`（进入设置页）。注意磁盘上的 PNG 文件名是 UUID，对应关系见同目录 `manifest.json` 的 `suggestedHumanReadableName` 与 `exportedFileName` 字段 |
 
 > `build-ios.yml` 的 `ios-logs-and-tests` Artifact 中也包含同名 XCUITest 截图附件（位于 `logs/iOSTests.xcresult`）。
 

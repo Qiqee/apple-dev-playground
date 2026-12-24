@@ -63,22 +63,44 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
-  simulator:
-    name: iPhone 模拟器 XCUITest 与截图
+  simulator-uitest:
+    name: iPhone 单元测试与 XCUITest
     runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
-    needs: ios
+    needs: environment
     steps:
       - uses: actions/checkout@v4
       - run: bash Scripts/simulator-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: simulator-screenshots
+          name: uitest-screenshots
+          path: build/screenshots/xcuitest-attachments/
+          if-no-files-found: warn
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-test-results
           path: |
-            build/screenshots/
             build/logs/
             build/simulator-test/TestResults.xcresult
+          if-no-files-found: warn
+          retention-days: 3
+
+  simulator-screenshots:
+    name: iPhone 模拟器安装与深浅色截图
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
+    timeout-minutes: 15
+    needs: environment
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Scripts/simulator-screenshots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-screenshots
+          path: build/screenshots/
           if-no-files-found: warn
           retention-days: 3
 
