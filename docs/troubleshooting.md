@@ -2,7 +2,7 @@
 
 ## 1. 模拟器启动超时
 
-默认使用标准免费 `macos-26-intel` Runner（4 核 / 14 GB 内存），首次启动模拟器可能较慢。脚本动态选择可用 iPhone 模拟器 UDID 并调用 `simctl bootstatus -b` 等待就绪。若仍超时，可重跑 `simulator-test.yml`，或通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64，3 核 / 7 GB，同样是标准免费 Runner）。
+默认使用标准免费 `macos-26-intel` Runner（4 核 / 14 GB 内存），首次启动模拟器可能较慢。脚本动态选择可用 iPhone 模拟器 UDID 并调用 `simctl boot`，再由 `xcodebuild test` 等待就绪。若仍超时，可重跑 `simulator-test.yml`，或通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64，3 核 / 7 GB，同样是标准免费 Runner）。
 
 ## 2. 模拟器启动超时（bootstatus 阻塞）
 

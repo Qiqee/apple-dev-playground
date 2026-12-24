@@ -12,7 +12,7 @@
 flowchart LR
   You["你 (自然语言需求)"] --> Claude["Claude Code / AI Agent"]
   Claude --> Repo["GitHub 公开仓库<br/>project.yml + SwiftUI 源码"]
-  Repo --> Actions["GitHub Actions<br/>macos-26 标准免费 arm64 Runner"]
+  Repo --> Actions["GitHub Actions<br/>macos-26-intel 标准免费 Runner<br/>(可由 ADP_MACOS_RUNNER 指定其他标准免费 Runner)"]
   Actions --> XcodeGen["XcodeGen 生成 .xcodeproj"]
   XcodeGen --> Build["xcodebuild 四平台编译"]
   Build --> Sim["xcrun simctl + XCUITest<br/>安装 / 点击 / 截图"]
@@ -26,7 +26,7 @@ flowchart LR
 
 | 项目 | 说明 |
 | --- | --- |
-| Runner 标签 | `macos-26`（标准 arm64 / Apple M1 3 核 / 7 GB 内存 / 14 GB SSD） |
+| Runner 标签 | 默认 `macos-26-intel`（标准 Intel x64 / 4 核 / 14 GB 内存 / 14 GB SSD，排队更快）；可通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64）等其他**标准免费** Runner |
 | 费用 | **公开仓库**使用标准 GitHub Hosted Runner 免费且不限分钟数 |
 | 并发上限 | Free 账户最多 5 个并发 macOS Job |
 | 禁止 | `-large` / `-xlarge` 等 Larger Runner、付费 Runner、绑定付款方式 |
@@ -76,8 +76,8 @@ gh run download RUN_ID
 - **下载 macOS 应用**：在该 Run 页面底部 **Artifacts → `macos-app-and-installer`**，解压 `AppleDevPlayground-macOS.zip` 得到 `Apple Dev Playground.app`，或下载未公证的 `.dmg`。
   - 未签名/未公证应用受 Gatekeeper 限制，首次打开需手动在「系统设置 → 隐私与安全性」放行。**不要关闭系统安全保护机制**；正式分发请加入 Apple Developer Program 并公证。
 - **下载 iOS 模拟器应用**：Artifacts → `ios-simulator-app`。注意这是模拟器 `.app`，**不能安装到实体 iPhone**。
-- **下载 watchOS 模拟器应用**：Artifacts → `watchos-simulator-app`。
-- **查看模拟器截图**：Artifacts → `simulator-screenshots`，包含初始界面、浅色模式、深色模式及 XCUITest 交互附件。
+- **下载 watchOS 模拟器应用**：Artifacts → `watchos-simulator-app`（`build-watchos.yml`）。
+- **查看模拟器截图**：Artifacts → `simulator-screenshots`（`simulator-test.yml`），包含初始界面、浅色模式、深色模式及 XCUITest 交互附件；`build-ios.yml` 的 XCUITest 截图附件位于 `ios-logs-and-tests/logs/iOSTests.xcresult` 及构建日志中。
 
 ## 七、修改应用源代码
 
@@ -119,16 +119,40 @@ gh run download RUN_ID
 
 ## 十二、实际测试结果
 
-> 以下表格由实际 CI 运行后更新，未执行的项目会明确标注「未验证」。
+> 以下结果均来自真实 GitHub Actions Run（2026-12-24，标准免费 `macos-26-intel` Runner），未执行项目明确标注「未验证」。
 
-| 工作流 | 状态 | 说明 |
+### 实测云端 Mac 环境（`inspect-macos.yml` · [Run 51542107982](https://github.com/Qiqee/apple-dev-playground/actions/runs/51542107982)）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 系统 | macOS 26.7.3 (25G342)，Darwin 25.6.0 x86_64 |
+| CPU | Intel Core i7-8700B @ 3.20GHz，4 核 / 4 线程 |
+| 内存 / 磁盘 | 14 GB 内存；325 Gi 总容量、132 Gi 可用 |
+| Xcode / Swift | Xcode 26.6 (17F113)，Swift 6.3.3 (swift-driver 1.148.6) |
+| SDK | MacOSX26.5 / iPhoneSimulator26.5 / WatchSimulator26.5 |
+| 工具 | Homebrew 7.0.21，Git 2.55.0，XcodeGen 2.49.1（官方预编译包） |
+| 预装模拟器 | iPhone 17 系列 / iPhone Air、iPad Pro M5、Apple Watch Series 11 / Ultra 3 / SE 3（iOS 26.2/26.5、watchOS 26.2/26.4/26.5） |
+
+### 工作流验证结论
+
+| 工作流 | 状态 | 真实结果与 Run 链接 |
 | --- | --- | --- |
-| `inspect-macos.yml` | 待实际运行 | — |
-| `build-macos.yml` | 待实际运行 | — |
-| `build-ios.yml` | 待实际运行 | — |
-| `build-watchos.yml` | 待实际运行 | — |
-| `simulator-test.yml` | 待实际运行 | — |
-| `release-ios-testflight.yml` | 未验证 | 需要 Apple Developer Program 与 Secrets |
+| `inspect-macos.yml` | ✅ 已验证 | 生成 `environment-report.md` + Job Summary + Artifact，[Run 51542107982](https://github.com/Qiqee/apple-dev-playground/actions/runs/51542107982)（约 1 分 39 秒） |
+| `build-macos.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，ad-hoc 签名，产出 `AppleDevPlayground-macOS.zip` 与 `.dmg`；4/4 `CounterStoreMacTests` 通过，[Run 51547532352](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547532352)（约 1 分 36 秒） |
+| `build-ios.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，产出模拟器 `.app` Zip；3/3 单元测试 + 2/2 XCUITest 通过（`testCounterFlowWithScreenshots`、`testNavigationToAbout`，采集 4 张真实截图附件），[Run 51547539041](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547539041)（约 9 分 38 秒） |
+| `build-watchos.yml` | ✅ 已验证 | watchOS 模拟器 `.app` 构建成功并上传，[Run 51546517204](https://github.com/Qiqee/apple-dev-playground/actions/runs/51546517204)（约 1 分 52 秒） |
+| `simulator-test.yml` | 🔄 修复后复测中 | 首轮因 `simctl bootstatus -b` 阻塞超过 6 分钟导致 15 分钟超时；已移除阻塞并复测 |
+| `full-test.yml` | 🔄 回归测试中 | 已启用 `pipefail`，避免 `tee` 掩盖测试失败 |
+| `release-ios-testflight.yml` | ⏸ 未验证 | 需要付费 Apple Developer Program、证书 / Profile / API Key Secrets 与受保护 Environment；本项目未购买、未发布 |
+
+### XCUITest 真实截图附件（`build-ios.yml` · Run 51547539041）
+
+下载 `ios-logs-and-tests` Artifact 中的 `logs/iOSTests.xcresult`，或用 `xcrun xcresulttool export attachments` 导出以下真实附件：
+
+- `01-initial-light` — 首次启动浅色模式计数器界面
+- `02-after-increment` — 点击「+1」后计数递增
+- `03-after-reset` — 点击重置后归零
+- `04-settings-sheet` — 导航至设置/关于页
 
 ## 十三、官方参考资料
 
