@@ -14,9 +14,9 @@ install_xcodegen() {
   curl -fsSL "$url" -o "$archive"
   unzip -qo "$archive" -d "$bin_dir"
   local extracted="$bin_dir/xcodegen.artifactbundle/xcodegen-${XCODEGEN_VERSION}-macosx/bin/xcodegen"
-  test -f "$extracted" || { echo "ERROR: XcodeGen 二进制解压失败"; return 1; }
+  test -f "$extracted" || { echo "ERROR: XcodeGen 二进制解压失败" >&2; return 1; }
   chmod +x "$extracted"
-  echo "$extracted"
+  XCODEGEN_BIN="$extracted"
 }
 
 generate_project() {
@@ -24,7 +24,7 @@ generate_project() {
   if command -v xcodegen >/dev/null 2>&1; then
     XCODEGEN_BIN="$(command -v xcodegen)"
   else
-    XCODEGEN_BIN="$(install_xcodegen)"
+    install_xcodegen
   fi
   echo "==> XcodeGen 路径: $XCODEGEN_BIN"
   "$XCODEGEN_BIN" generate --spec project.yml
