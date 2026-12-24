@@ -9,7 +9,9 @@ struct AppleDevPlaygroundiOSApp: App {
     var body: some Scene {
         WindowGroup {
             NavigationStack {
-                ContentView()
+                ContentView(onCountChange: { newValue in
+                    watchBridge.sendCount(newValue)
+                })
                     .environment(store)
             }
             .onAppear {
@@ -65,6 +67,7 @@ final class WatchConnectivityBridge: NSObject, WCSessionDelegate {
 
 struct ContentView: View {
     @Environment(CounterStore.self) private var store
+    let onCountChange: (Int) -> Void
     @State private var isResetting = false
     @State private var showSettings = false
     private let info = AppInfo()
@@ -97,6 +100,7 @@ struct ContentView: View {
                     HStack(spacing: 16) {
                         Button {
                             withAnimation(.snappy) { store.increment() }
+                            onCountChange(store.value)
                         } label: {
                             Label("加 1", systemImage: "plus.circle.fill")
                                 .frame(maxWidth: .infinity)
@@ -108,6 +112,7 @@ struct ContentView: View {
                         Button {
                             isResetting = true
                             withAnimation(.snappy) { store.reset() }
+                            onCountChange(store.value)
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { isResetting = false }
                         } label: {
                             Label("重置", systemImage: "arrow.counterclockwise")

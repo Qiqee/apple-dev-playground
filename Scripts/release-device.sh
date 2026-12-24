@@ -7,6 +7,15 @@ source "$(dirname "$0")/common.sh"
 PLATFORM="${1:?用法: release-device.sh <ios|watchos> <app-store|ad-hoc>}"
 DISTRIBUTION="${2:?用法: release-device.sh <ios|watchos> <app-store|ad-hoc>}"
 
+# altool --type 仅支持 macos/ios/appletvos/visionos，没有 watchOS；独立 watchOS IPA 也无法用 xcodebuild 导出 App Store 包。
+if [[ "$PLATFORM" == "watchos" && "$DISTRIBUTION" == "app-store" ]]; then
+  echo "ERROR: Apple 命令行工具不支持单独上传独立 watchOS IPA 到 TestFlight（altool 无 watchOS 平台类型）。"
+  echo "       无 Mac 安装到 Apple Watch 的两种现实路径："
+  echo "       1) 选择 distribution=ad-hoc，并在 WATCHOS_PROFILE_BASE64 使用包含已登记 Watch UDID 的 Ad Hoc Profile；"
+  echo "       2) 将 Watch Target 嵌入 iOS App（Payload/*.app/Watch/）后随 iOS IPA 一起上传 TestFlight，在 iPhone 的 Watch App 中安装。"
+  exit 1
+fi
+
 : "${APPLE_TEAM_ID:?缺少 APPLE_TEAM_ID}"
 : "${IOS_DISTRIBUTION_CERT_P12_BASE64:?缺少 IOS_DISTRIBUTION_CERT_P12_BASE64}"
 : "${IOS_DISTRIBUTION_CERT_PASSWORD:?缺少 IOS_DISTRIBUTION_CERT_PASSWORD}"
@@ -14,10 +23,14 @@ DISTRIBUTION="${2:?用法: release-device.sh <ios|watchos> <app-store|ad-hoc>}"
 TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ADP-Release.XXXXXX")"
 KEYCHAIN_PATH="$TEMP_DIR/signing.keychain-db"
 KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+API_KEY_FILE=""
 CLEANUP_DONE=0
 
 cleanup() {
   if [[ "$CLEANUP_DONE" -eq 0 ]]; then
+    if [[ -n "$API_KEY_FILE" ]]; then
+      rm -f "$API_KEY_FILE"
+    fi
     security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1 || true
     rm -rf "$TEMP_DIR"
     CLEANUP_DONE=1
@@ -51,24 +64,27 @@ if [[ "$PLATFORM" == "watchos" ]]; then
   SCHEME="AppleDevPlaygroundWatch"
   DESTINATION="generic/platform=watchOS"
   SDK="watchos"
-  EXPORT_PLATFORM="watchOS"
 else
   if [[ "$DISTRIBUTION" == "ad-hoc" ]]; then
     : "${IOS_ADHOC_PROFILE_BASE64:?缺少 IOS_ADHOC_PROFILE_BASE64}"
     PROFILE_B64="$IOS_ADHOC_PROFILE_BASE64"
     PROFILE_NAME="${IOS_ADHOC_PROFILE_NAME:?缺少 IOS_ADHOC_PROFILE_NAME}"
-    METHOD="ad-hoc"
   else
     : "${IOS_APPSTORE_PROFILE_BASE64:?缺少 IOS_APPSTORE_PROFILE_BASE64}"
     PROFILE_B64="$IOS_APPSTORE_PROFILE_BASE64"
     PROFILE_NAME="${IOS_APPSTORE_PROFILE_NAME:?缺少 IOS_APPSTORE_PROFILE_NAME}"
-    METHOD="app-store"
   fi
   BUNDLE_ID="com.qiqee.apple-dev-playground.ios"
   SCHEME="AppleDevPlaygroundiOS"
   DESTINATION="generic/platform=iOS"
   SDK="iphoneos"
-  EXPORT_PLATFORM="iOS"
+fi
+
+# Xcode 15.3+ 推荐的分发方式名称（旧的 app-store / ad-hoc 仅为兼容别名）
+if [[ "$DISTRIBUTION" == "app-store" ]]; then
+  EXPORT_METHOD="app-store-connect"
+else
+  EXPORT_METHOD="release-testing"
 fi
 
 echo "==> 安装 Provisioning Profile: $PROFILE_NAME"
@@ -104,12 +120,6 @@ xcodebuild \
   CODE_SIGN_IDENTITY="Apple Distribution" \
   PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
   clean archive 2>&1 | tee "$LOG_DIR/archive-$PLATFORM-$DISTRIBUTION.log"
-
-if [[ "$PLATFORM" == "watchos" ]]; then
-  EXPORT_METHOD="app-store"
-else
-  EXPORT_METHOD="$METHOD"
-fi
 
 cat > "$TEMP_DIR/ExportOptions.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -151,17 +161,18 @@ if [[ "$DISTRIBUTION" == "app-store" && -n "${APPLE_API_KEY_ID:-}" && -n "${APPL
   echo "$APPLE_API_KEY_P8_BASE64" | base64 --decode > "$API_KEY_FILE"
   chmod 600 "$API_KEY_FILE"
 
-  echo "==> 上传至 App Store Connect / TestFlight ($EXPORT_PLATFORM)"
+  echo "==> 上传至 App Store Connect / TestFlight (ios)"
   if ! xcrun altool --upload-package "$IPA" \
-      --type "$EXPORT_PLATFORM" \
+      --type ios \
       --apiKey "$APPLE_API_KEY_ID" \
       --apiIssuer "$APPLE_API_ISSUER_ID" 2>&1 | tee "$LOG_DIR/upload-$PLATFORM.log"; then
     echo "==> 回退到 --upload-app 模式"
     xcrun altool --upload-app -f "$IPA" \
-      -t "$EXPORT_PLATFORM" \
+      -t ios \
       --apiKey "$APPLE_API_KEY_ID" \
       --apiIssuer "$APPLE_API_ISSUER_ID" 2>&1 | tee -a "$LOG_DIR/upload-$PLATFORM.log"
   fi
+  rm -f "$API_KEY_FILE"
   echo "UPLOAD_STATUS=submitted" >> "$GITHUB_OUTPUT"
 else
   echo "==> 未配置 App Store Connect API Key 或选择了 Ad Hoc，跳过上传。"

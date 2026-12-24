@@ -8,7 +8,9 @@ struct AppleDevPlaygroundWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(onCountChange: { newValue in
+                connectivity.sendCount(newValue)
+            })
                 .environment(store)
                 .onAppear { connectivity.configure(with: store) }
         }
@@ -28,6 +30,13 @@ final class WatchConnectivityReceiver: NSObject, ObservableObject, WCSessionDele
         session.activate()
     }
 
+    func sendCount(_ value: Int) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated else { return }
+        session.transferUserInfo(["count": value])
+    }
+
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         if let error {
             print("watchOS WCSession activation error: \(error.localizedDescription)")
@@ -43,6 +52,7 @@ final class WatchConnectivityReceiver: NSObject, ObservableObject, WCSessionDele
 
 struct ContentView: View {
     @Environment(CounterStore.self) private var store
+    let onCountChange: (Int) -> Void
     private let info = AppInfo()
 
     var body: some View {
@@ -61,6 +71,7 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     Button {
                         withAnimation(.snappy) { store.increment() }
+                        onCountChange(store.value)
                     } label: {
                         Image(systemName: "plus.circle.fill")
                             .font(.title2)
@@ -70,6 +81,7 @@ struct ContentView: View {
 
                     Button {
                         withAnimation(.snappy) { store.reset() }
+                        onCountChange(store.value)
                     } label: {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.title3)

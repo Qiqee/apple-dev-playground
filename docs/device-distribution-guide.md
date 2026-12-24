@@ -14,8 +14,8 @@
    - iOS/iPadOS：`com.qiqee.apple-dev-playground.ios`
    - watchOS：`com.qiqee.apple-dev-playground.ios.watchkitapp`
 5. 创建 Provisioning Profiles：
-   - **App Store** 类型（iOS / watchOS 各一份）
-   - **Ad Hoc** 类型（iOS 一份，需提前在 Devices 中登记设备的 UDID）
+   - **App Store** 类型（iOS 一份，用于 iPhone / iPad 的 TestFlight 上传）
+   - **Ad Hoc** 类型（iOS 一份；如需单独给 Apple Watch 打包，再准备 watchOS 的 Ad Hoc Profile 一份。都需提前在 Devices 中登记目标设备的 UDID）
 6. 在 App Store Connect 创建 App 记录（Bundle ID 与版本号必须和 `project.yml` 一致），并创建 TestFlight 内部测试组。
 
 ## 第二部分：配置 GitHub Secrets（绝不写入代码）
@@ -31,17 +31,27 @@
 | `IOS_APPSTORE_PROFILE_NAME` | Profile 名称（如 `ADP iOS AppStore`） |
 | `IOS_ADHOC_PROFILE_BASE64` | `base64 -i iOS_AdHoc.mobileprovision` |
 | `IOS_ADHOC_PROFILE_NAME` | Profile 名称 |
-| `WATCHOS_PROFILE_BASE64` | `base64 -i Watch_AppStore.mobileprovision` |
+| `WATCHOS_PROFILE_BASE64` | watchOS Ad Hoc Profile 的 Base64（`base64 -i Watch_AdHoc.mobileprovision`） |
 | `WATCHOS_PROFILE_NAME` | Profile 名称 |
 | `APPLE_API_KEY_ID` | API Key ID |
 | `APPLE_API_ISSUER_ID` | Issuer ID |
 | `APPLE_API_KEY_P8_BASE64` | `base64 -i AuthKey_XXXXXXXXXX.p8` |
 
-生成 Base64 示例（在你的 Mac 或云端 Mac 上执行，输出仅粘贴到 GitHub Secrets，勿发到聊天或日志）：
+生成 Base64 示例（输出仅粘贴到 GitHub Secrets，勿发到聊天或日志）：
+
+Mac / Linux 终端：
 
 ```bash
 base64 -i Certificates.p12 | tr -d '\n'
 ```
+
+Windows PowerShell（没有 Mac 时在本地电脑执行）：
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\Certificates.p12"))
+```
+
+> 生成后建议用 `Set-Clipboard` 或直接复制粘贴到 GitHub Secret 输入框，不要保存到公开文件里。
 
 ## 第三部分：创建受保护 Environment（重要）
 
@@ -68,20 +78,21 @@ base64 -i Certificates.p12 | tr -d '\n'
 1. 构建上传成功后，等待 Apple 处理（通常 5–30 分钟，会收到邮件）。
 2. 在 iPhone 上打开 **TestFlight** App，使用受邀 Apple ID 登录。
 3. 点击应用 → **安装**；开启「自动更新」即可在后续 CI 上传后自动收到新构建。
-4. 若同时上传了 watchOS 构建，TestFlight 会自动提示在 Apple Watch 上安装配套版本。
-5. 在 iPhone 上打开 **Watch** App → 找到「Apple Dev Playground」→ 点击「安装」。
+4. 若应用内嵌了 Watch 配套应用，TestFlight 会自动在 Apple Watch 上提供配套版本。
+
+> **watchOS 单独上传 TestFlight 的重要限制**：Apple 的 `altool` 没有 `watchos` 类型（只支持 `macos/ios/appletvos/visionos`），Xcode 26 对**独立 watchOS Archive** 也不提供 App Store 导出方式。因此本工作流中 `platform: watchos` **仅支持 `distribution: ad-hoc`**（脚本会在 app-store 模式下提前明确报错，不会白跑）。若你想通过 TestFlight 把表盘应用装到手表上，标准做法是在 Xcode 里把 Watch Target 嵌入 iOS Target（打进 `Payload/你的App.app/Watch/`），随 iOS 包一起上传；或选择下方的 Ad Hoc 方式。
 
 ### 方式 B：Ad Hoc 分发（备选）
 
-1. 在 Apple Developer → Devices 中登记目标设备的 UDID，并重新生成包含该设备的 Ad Hoc Profile。
+1. 在 Apple Developer → Devices 中登记目标设备（iPhone / iPad / Apple Watch）的 UDID，并生成包含该设备的 **Ad Hoc** Provisioning Profile（watchOS 使用这份包含 Watch UDID 的 Profile 配置 `WATCHOS_PROFILE_BASE64`）。
 2. 运行工作流选择 `distribution: ad-hoc`，下载 Artifact 中的 `.ipa`。
-3. 通过 Xcode Organizer（Devices）或 Apple Configurator 将 IPA 安装到已登记设备。
+3. 安装到设备通常需要 **Apple Configurator（Mac）** 或企业级 MDM / OTA 分发清单；**纯 Windows 无 Mac 环境下 Ad Hoc 安装比较麻烦**，优先推荐方式 A（TestFlight）。
 
 ## 第六部分：iPhone ↔ Apple Watch 通信验证
 
 1. 确保 iPhone 与 Apple Watch 已配对，且两端都安装了同一构建号的应用。
-2. 在 iPhone 上点「加 1」，通过 `WCSession.transferUserInfo` 同步到 Watch。
-3. 注意：Apple 官方明确 **Simulator 不支持 transferUserInfo**，因此本功能只能在真机验证。
+2. iPhone 与 Watch 两端的「加 1 / 加号」「重置」按钮均已调用 `sendCount`，通过 `WCSession.transferUserInfo(["count": value])` 发送计数；对端在 `didReceiveUserInfo` 中接收并调用 `setValueFromCompanion` 更新本地计数。
+3. 注意：Apple 官方明确 **Simulator 不支持 transferUserInfo**，因此模拟器构建与 UI 测试只验证「按钮调用不崩溃、本地计数与界面流程正常」，**跨设备同步数值只能在配对的真机 iPhone + Apple Watch 上验证**（本项目当前未在真机验证该同步效果）。
 
 ## 安全与授权说明
 

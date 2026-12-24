@@ -10,7 +10,7 @@ on:
         type: choice
         options: [ios, watchos]
       distribution:
-        description: 分发方式
+        description: 分发方式（watchOS 仅支持 ad-hoc；独立 watchOS IPA 不能单独上传 TestFlight）
         required: true
         default: app-store
         type: choice

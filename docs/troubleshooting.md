@@ -9,6 +9,8 @@
 
 因此 `Scripts/simulator-test.sh` 不在测试前手动 `boot`，并加上 `-parallel-testing-enabled NO` 避免克隆模拟器、`NSUnbufferedIO=YES` 保证日志实时输出。若仍偶发超时，可重跑 `simulator-test.yml`，或通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64，3 核 / 7 GB，同样是标准免费 Runner）。
 
+**注意：测试结束后模拟器会被关闭。** 实测（Run `51562249872` / `51562258071`，提交 `cdff8de`）确认 `xcodebuild test` 通过后会把**它自己启动的**模拟器自动关机；如果脚本随后直接执行 `simctl ui` / `simctl install`，会报 `SimError code=405: Unable to lookup in current state: Shutdown`（退出码 149）。因此脚本在测试通过后先重新 `simctl boot`，并用有上限（150 秒）的状态轮询确认进入 `Booted` 再截图。
+
 ## 2. `simctl bootstatus -b` 与管道缓冲陷阱
 
 - `xcrun simctl bootstatus -b` 在免费 Intel Runner 上可能阻塞超过 6 分钟，禁止使用。

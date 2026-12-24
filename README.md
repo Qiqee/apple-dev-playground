@@ -26,7 +26,7 @@ flowchart LR
 
 | 项目 | 说明 |
 | --- | --- |
-| Runner 标签 | 默认 `macos-26-intel`（标准 Intel x64 / 4 核 / 14 GB 内存 / 14 GB SSD，排队更快）；可通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64）等其他**标准免费** Runner |
+| Runner 标签 | 默认 `macos-26-intel`（标准 Intel x64 / 4 核 / 14 GB 内存，实测磁盘 325 Gi 总量、约 132 Gi 可用，排队更快）；可通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64）等其他**标准免费** Runner |
 | 费用 | **公开仓库**使用标准 GitHub Hosted Runner 免费且不限分钟数 |
 | 并发上限 | Free 账户最多 5 个并发 macOS Job |
 | 禁止 | `-large` / `-xlarge` 等 Larger Runner、付费 Runner、绑定付款方式 |
@@ -97,7 +97,7 @@ gh run download RUN_ID
 
 ## 九、复制本仓库创建新项目
 
-点击右上角 **Use this template → Create a new repository**（或 Fork），然后全局替换 `project.yml` 中的 `bundleIdPrefix`、Target 名称与 `WKCompanionAppBundleIdentifier`，提交后运行 `full-test.yml`。
+点击右上角 **Fork** 复制到你自己的账号（本仓库未开启 Template 开关；如需 **Use this template** 按钮，可在仓库 Settings → General 勾选 Template repository），然后全局替换 `project.yml` 中的 `bundleIdPrefix`、Target 名称与 `WKCompanionAppBundleIdentifier`，提交后运行 `full-test.yml`。
 
 ## 十、真机安装与 TestFlight 自动更新
 
@@ -142,7 +142,8 @@ gh run download RUN_ID
 | `build-ios.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，产出模拟器 `.app` Zip；3/3 单元测试 + 2/2 XCUITest 通过（`testCounterFlowWithScreenshots`、`testNavigationToAbout`，采集 4 张真实截图附件），[Run 51547539041](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547539041)（约 9 分 38 秒） |
 | `build-watchos.yml` | ✅ 已验证 | watchOS 模拟器 `.app` 构建成功并上传，[Run 51546517204](https://github.com/Qiqee/apple-dev-playground/actions/runs/51546517204)（约 1 分 52 秒） |
 | `simulator-test.yml` | ✅ 已验证 | `** TEST SUCCEEDED **`，3/3 单元测试 + 2/2 XCUITest 通过；真实采集 `01-simctl-initial.png`、`02-light-mode.png`、`03-dark-mode.png` 和 4 张 XCUITest 交互截图，[Run 51551191033](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551191033)（约 13 分钟，移除 `bootstatus -b` 阻塞后通过） |
-| `full-test.yml`（修复前记录） | ❌ 未通过 | [Run 51551212479](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551212479) 结论为 `cancelled`：环境 / macOS / iOS / watchOS 4 个 Job 通过，模拟器 Job 因测试前手动 `simctl boot` 导致编译争用，超过 15 分钟超时取消（已定位原因并修复，复验见最新提交后的运行） |
+| `full-test.yml`（首次尝试） | ❌ 未通过 | [Run 51551212479](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551212479) 结论为 `cancelled`：环境 / macOS / iOS / watchOS 4 个 Job 通过，模拟器 Job 因测试前手动 `simctl boot` 导致编译争用，超过 15 分钟超时取消 |
+| `simulator-test.yml` / `full-test.yml`（移除测试前手动 boot 后） | ⚠️ 测试通过、截图步骤失败 | [Run 51562249872](https://github.com/Qiqee/apple-dev-playground/actions/runs/51562249872)（`xcodebuild test` 613 秒全绿）与 [Run 51562258071](https://github.com/Qiqee/apple-dev-playground/actions/runs/51562258071)（`xcodebuild test` 553 秒全绿，其余 4 个 Job 也全部成功）：均已消除超时；但 `xcodebuild test` 结束后会自动关闭它启动的模拟器，导致随后的截图命令报 `SimError 405 (Shutdown)`。已在后续提交补上测试后重新 `simctl boot` + 有界等待，复验结果见最新行 |
 | `build-macos.yml`（pipefail 加固后） | ✅ 已验证 | 启用 `set -o pipefail` 后单元测试仍通过，[Run 51551942023](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551942023)（约 3 分钟） |
 | `release-ios-testflight.yml` | ⏸ 未验证 | 需要付费 Apple Developer Program、证书 / Profile / API Key Secrets 与受保护 Environment；本项目未购买、未发布 |
 
