@@ -2,14 +2,34 @@
 # 公共辅助函数：XcodeGen 生成、选择器、构建号
 set -euo pipefail
 
+XCODEGEN_VERSION="2.49.1"
+
+install_xcodegen() {
+  # 优先使用官方 GitHub Release 预编译二进制（秒级完成），避免 Homebrew 从源码编译耗时 10+ 分钟
+  local bin_dir="${RUNNER_TEMP:-/tmp}/adp-tools"
+  local dest="$bin_dir/xcodegen"
+  mkdir -p "$bin_dir"
+  local url="https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip"
+  local archive="$bin_dir/xcodegen.artifactbundle.zip"
+  echo "==> 下载 XcodeGen ${XCODEGEN_VERSION} 官方预编译包"
+  curl -fsSL "$url" -o "$archive"
+  unzip -qo "$archive" -d "$bin_dir"
+  local extracted="$bin_dir/xcodegen.artifactbundle/xcodegen-${XCODEGEN_VERSION}-macosx/bin/xcodegen"
+  test -f "$extracted" || { echo "ERROR: XcodeGen 二进制解压失败"; return 1; }
+  chmod +x "$extracted"
+  cp "$extracted" "$dest"
+  echo "$dest"
+}
+
 generate_project() {
   echo "==> 使用 XcodeGen 生成 Xcode 工程"
-  if ! command -v xcodegen >/dev/null 2>&1; then
-    echo "==> 安装 XcodeGen（Homebrew 官方 Formula）"
-    brew install xcodegen
+  if command -v xcodegen >/dev/null 2>&1; then
+    XCODEGEN_BIN="$(command -v xcodegen)"
+  else
+    XCODEGEN_BIN="$(install_xcodegen)"
   fi
-  xcodegen generate --spec project.yml
-  echo "==> 工程生成完成: AppleDevPlayground.xcodeproj"
+  "$XCODEGEN_BIN" generate --spec project.yml
+  echo "==> 工程生成完成: AppleDevPlayground.xcodeproj ($("$XCODEGEN_BIN" --version))"
 }
 
 # 自动递增 Build Number（基于 GitHub Actions 运行序号 + 可选偏移）
