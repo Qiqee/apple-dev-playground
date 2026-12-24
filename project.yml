@@ -49,6 +49,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.qiqee.apple-dev-playground.mac
         PRODUCT_NAME: Apple Dev Playground
+        PRODUCT_MODULE_NAME: AppleDevPlaygroundMac
         INFOPLIST_KEY_CFBundleDisplayName: Apple Dev Playground
         INFOPLIST_KEY_NSPrincipalClass: NSApplication
         INFOPLIST_KEY_LSMinimumSystemVersion: "14.0"
@@ -87,6 +88,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.qiqee.apple-dev-playground.ios
         PRODUCT_NAME: Apple Dev Playground
+        PRODUCT_MODULE_NAME: AppleDevPlaygroundiOS
         INFOPLIST_KEY_CFBundleDisplayName: Apple Dev Playground
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
@@ -139,6 +141,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.qiqee.apple-dev-playground.ios.watchkitapp
         PRODUCT_NAME: Apple Dev Playground
+        PRODUCT_MODULE_NAME: AppleDevPlaygroundWatch
         INFOPLIST_KEY_CFBundleDisplayName: Apple Dev Playground
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.qiqee.apple-dev-playground.ios
         WATCHOS_DEPLOYMENT_TARGET: "10.0"
