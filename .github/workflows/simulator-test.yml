@@ -1,0 +1,50 @@
+name: 实验四 · iPhone 模拟器自动化
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator-test:
+    name: 启动模拟器 · 安装 · UI 测试 · 截图
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 运行模拟器与 XCUITest
+        run: bash Scripts/simulator-test.sh
+
+      - name: 生成测试摘要
+        if: always()
+        run: |
+          {
+            echo "## iPhone 模拟器自动化结果"
+            echo ""
+            echo "- 状态: ${{ job.status }}"
+            echo "- 自动选择可用 iPhone 模拟器，不硬编码机型"
+            echo "- 截图包含: 初始界面、浅色模式、深色模式、XCUITest 交互附件"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: build/screenshots/
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: 上传测试报告与日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-test-results
+          path: |
+            build/logs/
+            build/simulator-test/TestResults.xcresult
+          if-no-files-found: warn
+          retention-days: 3

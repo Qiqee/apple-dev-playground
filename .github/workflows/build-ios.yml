@@ -1,0 +1,63 @@
+name: 实验三 · 编译 iOS 应用
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: 编译 iOS / iPadOS 模拟器应用
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 编译 iOS 模拟器 .app
+        run: bash Scripts/build-ios.sh
+
+      - name: 运行 iOS 单元测试
+        run: |
+          source Scripts/common.sh
+          SIM_INFO="$(select_iphone_simulator)"
+          SIM_NAME="${SIM_INFO%%|*}"
+          xcodebuild -project AppleDevPlayground.xcodeproj \
+            -scheme AppleDevPlaygroundiOS \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,name=$SIM_NAME" \
+            -resultBundlePath build/logs/iOSTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee build/logs/test-ios.log
+
+      - name: 生成构建摘要
+        if: always()
+        run: |
+          {
+            echo "## iOS / iPadOS 构建结果"
+            echo ""
+            echo "- 状态: ${{ job.status }}"
+            echo "- 目标: iOS Simulator（无需付费签名证书）"
+            echo "- 注意: 模拟器 \`.app\` **不可**安装到实体 iPhone/iPad，仅用于模拟器验证。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传模拟器应用
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: build/ios/AppleDevPlayground-iOS-Simulator.zip
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: 上传日志与测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-logs-and-tests
+          path: |
+            build/logs/
+            build/ios/*.xcresult
+          if-no-files-found: warn
+          retention-days: 3

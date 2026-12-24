@@ -1,0 +1,30 @@
+# Xcode / XcodeGen
+AppleDevPlayground.xcodeproj/
+DerivedData/
+build/
+*.xcuserstate
+*.xcuserdata/
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.xcscmblueprint
+*.xcodeproj/*.xcworkspace/
+.DS_Store
+
+# 签名材料（绝对禁止提交）
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keychain-db
+*.ipa
+*.dSYM.zip
+.env
+.env.*
+secrets/
+Signing/
+
+# 临时文件
+*.log
+environment-report.md

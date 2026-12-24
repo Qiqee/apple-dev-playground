@@ -1,0 +1,82 @@
+name: 发布 · iOS/iPadOS TestFlight (需开发者账号)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 目标平台
+        required: true
+        default: ios
+        type: choice
+        options: [ios, watchos]
+      distribution:
+        description: 分发方式
+        required: true
+        default: app-store
+        type: choice
+        options: [app-store, ad-hoc]
+
+permissions:
+  contents: read
+
+# 仅受信任分支可手动触发；Environment 需配置 Required Reviewers 保护签名凭据
+# 不允许 pull_request / pull_request_target 触发，避免不受信任代码访问 Secrets
+jobs:
+  release:
+    name: 真机签名构建与分发
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    environment:
+      name: apple-signing
+    timeout-minutes: 15
+    steps:
+      - name: 检出受信任分支代码
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 计算自动递增 Build Number
+        id: buildnum
+        run: echo "value=$(( 1000 + ${GITHUB_RUN_NUMBER} ))" >> "$GITHUB_OUTPUT"
+
+      - name: 真机 Release 构建、签名与上传
+        id: release
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_DISTRIBUTION_CERT_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERT_P12_BASE64 }}
+          IOS_DISTRIBUTION_CERT_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERT_PASSWORD }}
+          IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
+          IOS_APPSTORE_PROFILE_NAME: ${{ secrets.IOS_APPSTORE_PROFILE_NAME }}
+          IOS_ADHOC_PROFILE_BASE64: ${{ secrets.IOS_ADHOC_PROFILE_BASE64 }}
+          IOS_ADHOC_PROFILE_NAME: ${{ secrets.IOS_ADHOC_PROFILE_NAME }}
+          WATCHOS_PROFILE_BASE64: ${{ secrets.WATCHOS_PROFILE_BASE64 }}
+          WATCHOS_PROFILE_NAME: ${{ secrets.WATCHOS_PROFILE_NAME }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          BUILD_NUMBER: ${{ steps.buildnum.outputs.value }}
+        run: |
+          bash Scripts/release-device.sh "${{ inputs.platform }}" "${{ inputs.distribution }}"
+
+      - name: 生成发布摘要
+        if: always()
+        run: |
+          {
+            echo "## 真机发布结果"
+            echo ""
+            echo "- 平台: ${{ inputs.platform }} / 分发: ${{ inputs.distribution }}"
+            echo "- Build Number: ${{ steps.buildnum.outputs.value }}"
+            echo "- 上传状态: ${{ steps.release.outputs.UPLOAD_STATUS || '未执行' }}"
+            echo "- 签名凭据仅存在于受保护 Environment \`apple-signing\`，未写入仓库或日志。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传签名 IPA 与日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-ipa-${{ inputs.platform }}-${{ inputs.distribution }}
+          path: |
+            build/release/**/*.ipa
+            build/logs/
+          if-no-files-found: warn
+          retention-days: 3

@@ -1,0 +1,48 @@
+name: 构建 watchOS 应用
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-watchos:
+    name: 编译 watchOS 模拟器应用
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 编译 watchOS 模拟器 .app
+        run: bash Scripts/build-watchos.sh
+
+      - name: 生成构建摘要
+        if: always()
+        run: |
+          {
+            echo "## watchOS 构建结果"
+            echo ""
+            echo "- 状态: ${{ job.status }}"
+            echo "- 目标: watchOS Simulator（无需付费签名证书）"
+            echo "- WatchConnectivity 真机同步需要配对 Apple Watch + iPhone，模拟器不支持 transferUserInfo。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传模拟器应用
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watchos-simulator-app
+          path: build/watchos/AppleDevPlayground-watchOS-Simulator.zip
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: 上传编译日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watchos-logs
+          path: build/logs/
+          if-no-files-found: warn
+          retention-days: 3

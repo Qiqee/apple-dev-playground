@@ -1,0 +1,61 @@
+name: 实验二 · 编译 macOS 应用
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: 编译 macOS SwiftUI 应用
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 编译并打包 .app / .dmg
+        run: bash Scripts/build-macos.sh
+
+      - name: 运行 macOS 单元测试
+        run: |
+          xcodebuild -project AppleDevPlayground.xcodeproj \
+            -scheme AppleDevPlaygroundMac \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -resultBundlePath build/logs/macOSTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee build/logs/test-macos.log
+
+      - name: 生成构建摘要
+        if: always()
+        run: |
+          {
+            echo "## macOS 构建结果"
+            echo ""
+            echo "- 状态: ${{ job.status }}"
+            echo "- Runner: \`macos-26\` (标准免费 arm64)"
+            echo "- Xcode: $(xcodebuild -version | head -n 1)"
+            echo "- 产物: \`Apple Dev Playground.app\`、zip、dmg（未签名、未公证）"
+            echo "- Gatekeeper: 未公证应用首次打开会被拦截；**请勿关闭系统安全机制**，如需分发请加入 Apple Developer Program 并公证。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传应用与安装包
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app-and-installer
+          path: |
+            build/macos/AppleDevPlayground-macOS.zip
+            build/macos/AppleDevPlayground-macOS.dmg
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: 上传编译与测试日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-logs
+          path: build/logs/
+          if-no-files-found: warn
+          retention-days: 3

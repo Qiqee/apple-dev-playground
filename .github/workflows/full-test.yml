@@ -1,0 +1,99 @@
+name: 实验五 · 全平台一键验证
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  environment:
+    name: 环境检测
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Scripts/inspect-environment.sh environment-report.md
+      - run: cat environment-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: environment-report
+          path: environment-report.md
+          retention-days: 3
+
+  macos:
+    name: macOS 构建与单元测试
+    runs-on: macos-26
+    timeout-minutes: 15
+    needs: environment
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Scripts/build-macos.sh
+      - run: |
+          xcodebuild -project AppleDevPlayground.xcodeproj -scheme AppleDevPlaygroundMac \
+            -configuration Debug -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee build/logs/test-macos.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-build
+          path: |
+            build/macos/AppleDevPlayground-macOS.zip
+            build/macos/AppleDevPlayground-macOS.dmg
+            build/logs/
+          if-no-files-found: warn
+          retention-days: 3
+
+  ios:
+    name: iOS / iPadOS 构建与单元测试
+    runs-on: macos-26
+    timeout-minutes: 15
+    needs: environment
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Scripts/build-ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-build
+          path: |
+            build/ios/AppleDevPlayground-iOS-Simulator.zip
+            build/logs/
+          if-no-files-found: warn
+          retention-days: 3
+
+  simulator:
+    name: iPhone 模拟器 XCUITest 与截图
+    runs-on: macos-26
+    timeout-minutes: 15
+    needs: ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Scripts/simulator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-screenshots
+          path: |
+            build/screenshots/
+            build/logs/
+          if-no-files-found: warn
+          retention-days: 3
+
+  watchos:
+    name: watchOS 构建
+    runs-on: macos-26
+    timeout-minutes: 15
+    needs: environment
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Scripts/build-watchos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watchos-build
+          path: |
+            build/watchos/AppleDevPlayground-watchOS-Simulator.zip
+            build/logs/
+          if-no-files-found: warn
+          retention-days: 3

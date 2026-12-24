@@ -1,0 +1,29 @@
+name: 实验一 · 探索云端 Mac
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    name: 采集云端 Mac 环境信息
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 运行环境检测脚本
+        run: bash Scripts/inspect-environment.sh environment-report.md
+
+      - name: 写入 Job Summary
+        run: cat environment-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传环境报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: environment-report
+          path: environment-report.md
+          retention-days: 3
