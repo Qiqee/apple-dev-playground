@@ -34,7 +34,7 @@ jobs:
             echo "## macOS 构建结果"
             echo ""
             echo "- 状态: ${{ job.status }}"
-            echo "- Runner: \`macos-26\` (标准免费 arm64)"
+            echo "- Runner: \`${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}\` (标准免费 Runner)"
             echo "- Xcode: $(xcodebuild -version | head -n 1)"
             echo "- 产物: \`Apple Dev Playground.app\`、zip、dmg（未签名、未公证）"
             echo "- Gatekeeper: 未公证应用首次打开会被拦截；**请勿关闭系统安全机制**，如需分发请加入 Apple Developer Program 并公证。"
