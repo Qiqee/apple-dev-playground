@@ -8,29 +8,30 @@ permissions:
 
 jobs:
   simulator-uitest:
-    name: 单元测试与 XCUITest 交互
+    name: 单元测试与核心交互截图
     runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 运行单元测试、XCUITest 与深浅色截图
-        run: bash Scripts/simulator-test.sh
+      - name: 运行单元测试与核心交互 XCUITest
+        run: bash Scripts/simulator-test.sh core
 
       - name: 生成测试摘要
         if: always()
         run: |
           {
-            echo "## iPhone 模拟器自动化结果"
+            echo "## iPhone 模拟器自动化结果（核心交互）"
             echo ""
             echo "- 状态: ${{ job.status }}"
-            echo "- 自动选择可用 iPhone 模拟器，不硬编码机型"
-            echo "- 交互截图与浅色/深色截图全部由 XCUITest 采集并附像素亮度断言，产物为 uitest-screenshots"
-            echo "- 不再依赖独立 simctl install 截图 Job（Scripts/simulator-screenshots.sh 保留备查）"
+            echo "- 覆盖 3 个 iOS 单元测试 + testCounterFlowWithScreenshots + testNavigationToAbout"
+            echo "- 截图产物为 uitest-screenshots（4 张交互 PNG + 4 个亮度文本附件），日志与 .xcresult 在 simulator-test-results"
+            echo "- 深浅色截图由并行的「深浅色截图专项 XCUITest」Job 产出到 uitest-appearance-screenshots"
+            echo "- 不再依赖独立模拟器安装截图 Job（Scripts/simulator-screenshots.sh 保留备查）"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 上传 XCUITest 交互与深浅色截图附件
+      - name: 上传 XCUITest 核心交互截图附件
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -47,5 +48,48 @@ jobs:
           path: |
             build/logs/
             build/simulator-test/TestResults.xcresult
+          if-no-files-found: warn
+          retention-days: 3
+
+  simulator-appearance:
+    name: 深浅色截图专项 XCUITest
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 运行深浅色 XCUITest 与像素亮度断言
+        run: bash Scripts/simulator-test.sh appearance
+
+      - name: 生成测试摘要
+        if: always()
+        run: |
+          {
+            echo "## iPhone 模拟器深浅色专项结果"
+            echo ""
+            echo "- 状态: ${{ job.status }}"
+            echo "- 覆盖 testLightAndDarkAppearanceScreenshots（SwiftUI preferredColorScheme + 像素亮度断言）"
+            echo "- 截图产物为 uitest-appearance-screenshots（浅色/深色各 1 张 PNG + 2 个亮度文本附件）"
+            echo "- 日志与 .xcresult 在 simulator-appearance-test-results"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传深浅色截图附件
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uitest-appearance-screenshots
+          path: build/screenshots-appearance/xcuitest-attachments/
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: 上传深浅色测试报告与日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-appearance-test-results
+          path: |
+            build/logs-appearance/
+            build/simulator-appearance/TestResults.xcresult
           if-no-files-found: warn
           retention-days: 3
