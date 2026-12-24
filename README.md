@@ -119,7 +119,7 @@ gh run download RUN_ID
 
 ## 十二、实际测试结果
 
-> 以下结果均来自真实 GitHub Actions Run（2026-12-24，标准免费 `macos-26-intel` Runner），未执行项目明确标注「未验证」。
+> 以下结果均来自真实 GitHub Actions Run（2026-12-24，标准免费 `macos-26-intel` Runner）；标注「未验证」的项目未执行，绝不虚报。
 
 ### 实测云端 Mac 环境（`inspect-macos.yml` · [Run 51566903922](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566903922)，早期另见 [Run 51542107982](https://github.com/Qiqee/apple-dev-playground/actions/runs/51542107982)）
 
@@ -141,16 +141,20 @@ gh run download RUN_ID
 | `build-macos.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，ad-hoc 签名，产出 `AppleDevPlayground-macOS.zip` 与 `.dmg`；4/4 `CounterStoreMacTests` 通过，[Run 51547532352](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547532352)（约 1 分 36 秒） |
 | `build-ios.yml` | ✅ 已验证 | `** BUILD SUCCEEDED **`，产出模拟器 `.app` Zip；3/3 单元测试 + 2/2 XCUITest 通过（`testCounterFlowWithScreenshots`、`testNavigationToAbout`，采集 4 张真实截图附件），[Run 51547539041](https://github.com/Qiqee/apple-dev-playground/actions/runs/51547539041)（约 9 分 38 秒） |
 | `build-watchos.yml` | ✅ 已验证 | watchOS 模拟器 `.app` 构建成功并上传，[Run 51546517204](https://github.com/Qiqee/apple-dev-playground/actions/runs/51546517204)（约 1 分 52 秒） |
-| `simulator-test.yml` | ✅ 已验证 | `** TEST SUCCEEDED **`，3/3 单元测试 + 2/2 XCUITest 通过；真实采集 `01-simctl-initial.png`、`02-light-mode.png`、`03-dark-mode.png` 和 4 张 XCUITest 交互截图，[Run 51551191033](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551191033)（约 13 分钟，移除 `bootstatus -b` 阻塞后通过） |
+| `simulator-test.yml`（早期单 Job 脚本 `cb95094`） | ✅ 曾完整通过（非当前脚本） | `** TEST SUCCEEDED **`，3/3 单元测试 + 2/2 XCUITest 通过；真实采集 `01-simctl-initial.png`、`02-light-mode.png`、`03-dark-mode.png` 和 4 张 XCUITest 交互截图，[Run 51551191033](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551191033)（墙钟 13 分 0 秒，测试前手动 `simctl boot` 的旧版单 Job 脚本） |
 | `full-test.yml`（首次尝试） | ❌ 未通过 | [Run 51551212479](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551212479) 结论为 `cancelled`：环境 / macOS / iOS / watchOS 4 个 Job 通过，模拟器 Job 因测试前手动 `simctl boot` 导致编译争用，超过 15 分钟超时取消 |
 | `simulator-test.yml` / `full-test.yml`（移除测试前手动 boot 后） | ⚠️ 测试通过、截图步骤失败 | [Run 51562249872](https://github.com/Qiqee/apple-dev-playground/actions/runs/51562249872)（`xcodebuild test` 613 秒全绿）与 [Run 51562258071](https://github.com/Qiqee/apple-dev-playground/actions/runs/51562258071)（`xcodebuild test` 553 秒全绿，其余 4 个 Job 也全部成功）：均已消除超时；但 `xcodebuild test` 结束后会自动关闭它启动的模拟器，导致随后的截图命令报 `SimError 405 (Shutdown)`。已在后续提交补上测试后重新 `simctl boot` + 有界等待，复验结果见下一行 |
 | `simulator-test.yml` / `full-test.yml`（测试后重开机方案，`e8c43ef`） | ⚠️ 测试与截图均已真实产出，但 Job 超 15 分钟被取消 | [Run 51566887904](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566887904)（`cancelled`，墙钟约 17 分 53 秒）：`xcodebuild test` 766 秒全绿，重开机约 20 秒进入 `Booted`，但 SpringBoard/installd 未就绪导致后续 `simctl` 阻塞至超时；[Run 51566895885](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566895885)（`cancelled`，墙钟约 22 分 23 秒）：`环境检测`、`macOS`、`iOS`、`watchOS` 4 个 Job 全部 `success`（其中 `iOS` 与 `watchOS` 验证了新的计数同步 Swift 代码编译通过）；模拟器 Job `xcodebuild test` 646 秒全绿、3 张 simctl 截图与 4 张 XCUITest 附件均已真实生成上传（已下载人工核对），但收尾前撞上 15 分钟上限。根因是「单次 test 10.8~12.8 分钟 + 测试后二次冷启动安装 3~5 分钟」串行叠加超过 900 秒。随后（第 3 次修复）改为拆分为两个并行独立 Job 并为每条 `simctl` 加硬超时，复验结果见后续最新记录 |
-| `build-macos.yml`（pipefail 加固后） | ✅ 已验证 | 启用 `set -o pipefail` 后单元测试仍通过，[Run 51551942023](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551942023)（约 3 分钟） |
-| `release-ios-testflight.yml` | ⏸ 未验证 | 需要付费 Apple Developer Program、证书 / Profile / API Key Secrets 与受保护 Environment；本项目未购买、未发布 |
+| `build-macos.yml`（pipefail 加固后） | ✅ 已验证 | 启用 `set -o pipefail` 后单元测试仍通过，[Run 51551942023](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551942023)（墙钟约 3 分 22 秒） |
+| `simulator-test.yml` / `full-test.yml`（当前 `main` 拆分方案 `62180dd`，第 3 次修复） | ⚠️ 部分通过（整 Run 结论 `failure`；已达 3 次重试上限，停止重跑） | 拆成两个独立并行 Job 后，**测试 Job 稳定通过**，**独立截图 Job 卡在 `simctl install`**：[Run 51574017039](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574017039)（墙钟 12 分 43 秒）与 [Run 51574025596](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574025596)（墙钟 14 分 50 秒）中，`单元测试与 XCUITest` Job 分别 **success**（752s / 731s，`xcodebuild test` 694s / 647s，3/3 单测 + 2/2 XCUITest 全过，4 张 `uitest-screenshots` 已下载人工核对）；`full-test` 其余 `环境检测`、`iOS`、`macOS`、`watchOS` 4 个 Job 也全部 **success**。但两个 `模拟器安装与深浅色截图` Job 均 **failure**（496s / 508s）：`xcodebuild build` 仅 45~69 秒成功，模拟器进入 `Booted` 且界面探测通过后，`simctl install` 连续 3 次超过 60 秒被 `run_with_timeout` 强杀（客户端被杀后服务端 `installd` 事务仍在执行/卡住，后续重试继续排队超时），脚本最终主动以退出码 1 结束而未被 15 分钟强杀。已按 `AGENTS.md`「最大重试 3 次」纪律停止重试，保留此真实状态。 |
+| `release-ios-testflight.yml` | ⏸ 未验证（需授权与付费账号） | 需要付费 Apple Developer Program、证书 / Profile / API Key Secrets 与受保护 Environment；本项目未购买、未配置、未触发 |
 
-### 真实运行截图（Run 51551191033 · `simulator-test.yml`）
+### 真实运行截图（均已在本地人工核对）
 
-以下截图由 `xcrun simctl io screenshot` 与 XCUITest `XCTAttachment` 在 iPhone Air（iOS 26.5 Simulator）上真实采集，下载 `simulator-screenshots` Artifact 即可查看：
+以下截图在 iPhone Air（iOS 26.5 Simulator，x86_64）上真实采集，无任何合成/伪造：
+
+- **XCUITest 交互截图（4 张，最新 `62180dd`）**：来自 ✅ 通过的测试 Job，位于 Run [51574017039](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574017039) 与 Run [51574025596](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574025596) 的 **`uitest-screenshots`** Artifact（早期版本在 `simulator-screenshots` 子目录或 `build-ios.yml` 的 `ios-logs-and-tests` 中的 `.xcresult` 内）。
+- **`simctl` 独立安装截图（浅色/深色 3 张）**：已在早期 ✅ Run [51551191033](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551191033) 以及 ⚠️ Run [51566895885](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566895885)（Job 被取消前由 `if: always()` 上传的 `simulator-screenshots` Artifact）中真实生成并下载核对；当前 `62180dd` 的独立截图 Job 未能产出该组新截图。
 
 | 文件 | 内容 |
 | --- | --- |

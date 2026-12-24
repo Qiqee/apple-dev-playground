@@ -16,6 +16,9 @@
 - 最终方案（第 3 次修复）：把 `simulator-test.yml` 与 `full-test.yml` 的模拟器环节拆成两个**并行独立 Job**（各自在独立的云端 Mac VM 上运行、各自拥有独立的 15 分钟超时预算，互不抢占 CPU）：
   - `simulator-uitest`（`Scripts/simulator-test.sh`）：只跑 `xcodebuild test`（780 秒硬超时保护）并导出 XCUITest 附件（30 秒硬超时），产物为 `uitest-screenshots` 和 `simulator-test-results`。
   - `simulator-screenshots`（`Scripts/simulator-screenshots.sh`）：只做 `xcodebuild build`（约 1~2 分钟）再启动模拟器，先用带超时的 `simctl ui` 探测确认 SpringBoard 真正可响应，再 `install` / `launch` / 深浅色截图；每条 `simctl` 命令都经过 `Scripts/common.sh` 的 `run_with_timeout` 强制超时与有界重试，产物为 `simulator-screenshots`。
+- **第 3 次修复实测结果（提交 `62180dd`，已用满 3 次重试上限并停止重跑）**：
+  - ✅ 测试 Job（`simulator-uitest`）在两个 Run 中均 `success`：Run `51574017039` Job 752 秒（test 694 秒）、Run `51574025596` Job 731 秒（test 647 秒），3/3 单测 + 2/2 XCUITest 全过，`uitest-screenshots` 4 张附件导出完整。
+  - ❌ 独立截图 Job（`simulator-screenshots`）在两个 Run 中均 `failure`（Job 496s / 508s）：`build` 仅 45~69 秒、内核进入 `Booted` 后界面探测也在 111~130 秒通过，但随后的 `simctl install` 连续 3 次超过 60 秒未返回。原因分析：`run_with_timeout` 在 60 秒时 SIGKILL 的是客户端 `simctl` 进程，模拟器内部的 `installd` / `MobileInstallation` 事务并不会因此回滚，仍在后台占用安装锁，导致第 2、3 次重试继续排队卡死。脚本最终按预期主动以退出码 1 收尾（未触发 15 分钟强杀 `cancelled`）。因已达最大重试 3 次纪律，保留现状如实汇报；历史已通过截图见 Run `51551191033`（✅）与 Run `51566895885`（⚠️ 被取消前已上传截图）。
 
 ## 2. `simctl bootstatus -b` 与管道缓冲陷阱
 
