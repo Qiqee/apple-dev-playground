@@ -46,8 +46,9 @@ public struct AppInfo: Sendable {
         #if canImport(Darwin)
         var sysinfo = utsname()
         let result = uname(&sysinfo)
-        let machine = withUnsafePointer(to: &sysinfo.machine) { ptr in
-            ptr.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: sysinfo.machine)) { cptr in
+        let machineBuffer = sysinfo.machine
+        let machine = withUnsafePointer(to: machineBuffer) { ptr in
+            ptr.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: machineBuffer)) { cptr in
                 String(cString: cptr)
             }
         }
