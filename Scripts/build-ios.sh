@@ -6,7 +6,10 @@ generate_project
 BUILD_NUMBER="$(resolve_build_number)"
 SIM_INFO="$(select_iphone_simulator)"
 SIM_NAME="${SIM_INFO%%|*}"
-echo "==> 自动选择 iPhone 模拟器: $SIM_NAME"
+SIM_REST="${SIM_INFO#*|}"
+SIM_UDID="${SIM_REST%%|*}"
+SIM_OS="${SIM_REST#*|}"
+echo "==> 自动选择 iPhone 模拟器: $SIM_NAME ($SIM_UDID, iOS $SIM_OS)"
 echo "==> MARKETING_VERSION=1.0.0 CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
 
 BUILD_DIR="build/ios"
@@ -19,7 +22,7 @@ xcodebuild \
   -scheme AppleDevPlaygroundiOS \
   -configuration Debug \
   -sdk iphonesimulator \
-  -destination "platform=iOS Simulator,name=$SIM_NAME" \
+  -destination "platform=iOS Simulator,id=$SIM_UDID" \
   -derivedDataPath "$BUILD_DIR/DerivedData" \
   MARKETING_VERSION=1.0.0 \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \

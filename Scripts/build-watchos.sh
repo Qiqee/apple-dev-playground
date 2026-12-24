@@ -6,7 +6,10 @@ generate_project
 BUILD_NUMBER="$(resolve_build_number)"
 WATCH_INFO="$(select_watch_simulator)"
 WATCH_NAME="${WATCH_INFO%%|*}"
-echo "==> 自动选择 Apple Watch 模拟器: $WATCH_NAME"
+WATCH_REST="${WATCH_INFO#*|}"
+WATCH_UDID="${WATCH_REST%%|*}"
+WATCH_OS="${WATCH_REST#*|}"
+echo "==> 自动选择 Apple Watch 模拟器: $WATCH_NAME ($WATCH_UDID, watchOS $WATCH_OS)"
 echo "==> MARKETING_VERSION=1.0.0 CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
 
 BUILD_DIR="build/watchos"
@@ -18,7 +21,7 @@ xcodebuild \
   -scheme AppleDevPlaygroundWatch \
   -configuration Debug \
   -sdk watchsimulator \
-  -destination "platform=watchOS Simulator,name=$WATCH_NAME" \
+  -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
   -derivedDataPath "$BUILD_DIR/DerivedData" \
   MARKETING_VERSION=1.0.0 \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \

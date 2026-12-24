@@ -5,9 +5,10 @@ source "$(dirname "$0")/common.sh"
 generate_project
 SIM_INFO="$(select_iphone_simulator)"
 SIM_NAME="${SIM_INFO%%|*}"
-SIM_UDID="${SIM_INFO#*|}"
-SIM_UDID="${SIM_UDID%%|*}"
-echo "==> 自动选择 iPhone 模拟器: $SIM_NAME ($SIM_UDID)"
+SIM_REST="${SIM_INFO#*|}"
+SIM_UDID="${SIM_REST%%|*}"
+SIM_OS="${SIM_REST#*|}"
+echo "==> 自动选择 iPhone 模拟器: $SIM_NAME ($SIM_UDID, iOS $SIM_OS)"
 
 BUILD_DIR="build/simulator-test"
 LOG_DIR="build/logs"
@@ -24,7 +25,7 @@ xcodebuild \
   -scheme AppleDevPlaygroundiOS \
   -configuration Debug \
   -sdk iphonesimulator \
-  -destination "platform=iOS Simulator,name=$SIM_NAME" \
+  -destination "platform=iOS Simulator,id=$SIM_UDID" \
   -derivedDataPath "$BUILD_DIR/DerivedData" \
   -resultBundlePath "$BUILD_DIR/TestResults.xcresult" \
   CODE_SIGNING_ALLOWED=NO \
