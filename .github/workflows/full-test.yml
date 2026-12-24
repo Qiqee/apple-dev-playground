@@ -88,22 +88,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
-  simulator-screenshots:
-    name: iPhone 模拟器安装与深浅色截图
-    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
-    timeout-minutes: 15
-    needs: environment
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash Scripts/simulator-screenshots.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: simulator-screenshots
-          path: build/screenshots/
-          if-no-files-found: warn
-          retention-days: 3
-
   watchos:
     name: watchOS 构建
     runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}

@@ -6,6 +6,20 @@ struct AppleDevPlaygroundiOSApp: App {
     @State private var store = CounterStore()
     @State private var watchBridge = WatchConnectivityBridge()
 
+    /// 仅当 UI 测试显式传入 `-ui-testing-color-scheme light|dark` 时覆盖窗口外观；正式运行恒为 nil（跟随系统）。
+    /// 采用 SwiftUI 官方 `preferredColorScheme(_:)`（iOS 13+）而非修改全局外观，避免污染模拟器或触发 xcodebuild 下静默失效的已知问题。
+    private var uiTestingColorScheme: ColorScheme? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-ui-testing-color-scheme"), index + 1 < args.count else {
+            return nil
+        }
+        switch args[index + 1] {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             NavigationStack {
@@ -14,6 +28,7 @@ struct AppleDevPlaygroundiOSApp: App {
                 })
                     .environment(store)
             }
+            .preferredColorScheme(uiTestingColorScheme)
             .onAppear {
                 watchBridge.activate()
                 watchBridge.setStore(store)
@@ -67,6 +82,7 @@ final class WatchConnectivityBridge: NSObject, WCSessionDelegate {
 
 struct ContentView: View {
     @Environment(CounterStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
     let onCountChange: (Int) -> Void
     @State private var isResetting = false
     @State private var showSettings = false
@@ -148,6 +164,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showSettings) {
             NavigationStack { AboutView(info: info) }
+                .preferredColorScheme(colorScheme)
         }
     }
 }

@@ -15,7 +15,7 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 运行单元测试与 XCUITest
+      - name: 运行单元测试、XCUITest 与深浅色截图
         run: bash Scripts/simulator-test.sh
 
       - name: 生成测试摘要
@@ -26,10 +26,11 @@ jobs:
             echo ""
             echo "- 状态: ${{ job.status }}"
             echo "- 自动选择可用 iPhone 模拟器，不硬编码机型"
-            echo "- 本 Job 负责单元测试与 XCUITest 交互附件；浅色/深色安装截图由并行 Job 产出"
+            echo "- 交互截图与浅色/深色截图全部由 XCUITest 采集并附像素亮度断言，产物为 uitest-screenshots"
+            echo "- 不再依赖独立 simctl install 截图 Job（Scripts/simulator-screenshots.sh 保留备查）"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 上传 XCUITest 交互截图附件
+      - name: 上传 XCUITest 交互与深浅色截图附件
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -46,25 +47,5 @@ jobs:
           path: |
             build/logs/
             build/simulator-test/TestResults.xcresult
-          if-no-files-found: warn
-          retention-days: 3
-
-  simulator-screenshots:
-    name: 模拟器安装启动与深浅色截图
-    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
-    timeout-minutes: 15
-    steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
-
-      - name: 编译、启动模拟器并采集深浅色截图
-        run: bash Scripts/simulator-screenshots.sh
-
-      - name: 上传模拟器截图
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: simulator-screenshots
-          path: build/screenshots/
           if-no-files-found: warn
           retention-days: 3

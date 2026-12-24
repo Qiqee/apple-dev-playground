@@ -29,8 +29,8 @@
 6. 触发对应工作流：`gh workflow run <name>`。
 7. 等待完成：`gh run watch <RUN_ID>`。
 8. 失败时获取日志：`gh run view <RUN_ID> --log-failed`，分析根因并修复。
-9. 重新触发构建；**最多重试 3 次**，超过则停止并报告用户，避免浪费免费额度。
-10. 成功后下载截图：`gh run download <RUN_ID>`，核验实际 UI 效果。
+9. 重新触发构建；默认**最多重试 3 次**，超过则停止并报告用户，避免浪费免费额度；**若用户当轮指令给出更严格上限（例如「最多允许两次实际 CI 修复重试」），严格按用户当轮上限执行**。
+10. 成功后下载截图：`gh run download <RUN_ID>`，核验实际 UI 效果。当前模拟器截图统一由 XCUITest 产出到 `uitest-screenshots`（含深浅色截图与像素亮度断言）；不再依赖独立 `simctl install` 截图 Job（`Scripts/simulator-screenshots.sh` 保留备查）。
 11. 必要时优化 UI 并复测，直到所有测试通过。
 12. 输出最终构建产物路径与验证结论（区分已验证 / 未验证）。
 

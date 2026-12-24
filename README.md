@@ -3,6 +3,8 @@
 用 **GitHub Actions 免费云端 Mac + Claude Code**，无需实体 Mac，即可开发、编译、测试 macOS / iOS / iPadOS / watchOS 原生应用，查看真实模拟器截图，并在配置开发者账号后自动签名上传 TestFlight 安装到自己的 iPhone、iPad 和 Apple Watch。
 
 > **面向零基础开发者**：你只需用自然语言描述需求，AI Agent 会按 `AGENTS.md` 完成修改、提交、构建、看日志、修复和截图验证。
+>
+> **长期定位（PIOS 通用苹果技术实验室）**：本仓库同时作为未来 **PIOS（Personal Intelligence OS）** 的通用苹果技术实验室。PIOS 当前仍处于**产品规划阶段**，本仓库**不包含也不擅自开发 PIOS 正式业务功能或正式项目**。未来各能力的验证计划见 [PIOS 技术验证路线图](docs/pios-technology-validation-roadmap.md)（仅路线图，未实现 PoC）。
 
 ---
 
@@ -44,8 +46,8 @@ flowchart LR
 | `build-macos.yml` | 编译 macOS SwiftUI 应用、生成 .app / zip / dmg、单元测试 | 否 |
 | `build-ios.yml` | 编译 iOS / iPadOS 模拟器应用与单元测试 | 否 |
 | `build-watchos.yml` | 编译 watchOS 模拟器应用 | 否 |
-| `simulator-test.yml` | 拆为两个并行独立 Job：单元测试 + XCUITest 点击/重置交互截图；以及安装、启动、浅色/深色截图 | 否 |
-| `full-test.yml` | 一键执行全平台验证 | 否 |
+| `simulator-test.yml` | 单 Job 运行 iOS 单元测试与 XCUITest：覆盖点击/重置/设置交互，并用 SwiftUI `preferredColorScheme`（仅测试启动参数生效）采集浅色与深色截图（附像素平均亮度断言），产物为 `uitest-screenshots` | 否 |
+| `full-test.yml` | 一键执行全平台验证（1 个 `环境检测` Job + 并行 4 个 Job：`macOS 构建与单元测试`、`iOS / iPadOS 构建`、`iPhone 单元测试与 XCUITest`、`watchOS 构建`） | 否 |
 | `release-ios-testflight.yml` | 真机 Release 签名、TestFlight 上传 / Ad Hoc 导出 | **是** |
 
 ## 四、网页端启动工作流
@@ -77,7 +79,13 @@ gh run download RUN_ID
   - 未签名/未公证应用受 Gatekeeper 限制，首次打开需手动在「系统设置 → 隐私与安全性」放行。**不要关闭系统安全保护机制**；正式分发请加入 Apple Developer Program 并公证。
 - **下载 iOS 模拟器应用**：Artifacts → `ios-simulator-app`。注意这是模拟器 `.app`，**不能安装到实体 iPhone**。
 - **下载 watchOS 模拟器应用**：Artifacts → `watchos-simulator-app`（`build-watchos.yml`）。
-- **查看模拟器截图**：在 `simulator-test.yml` 或 `full-test.yml` 的 Run 页面底部下载两个 Artifacts：`simulator-screenshots`（`simctl` 独立运行采集的初始、浅色、深色 3 张界面截图）与 `uitest-screenshots`（XCUITest 点击/重置交互产生的 4 张截图附件）。历史版本曾合并在一个 Job 里上传同名目录，详见第十二节各 Run 说明。
+- **查看模拟器截图（当前版本）**：在 `simulator-test.yml` 或 `full-test.yml` 的 Run 页面底部下载 Artifact **`uitest-screenshots`**，里面包含 XCUITest 真实采集的 **6 张 PNG 截图**（4 张交互截图 + 浅色/深色各 1 张）和对应的 **6 个亮度说明文本附件**。
+  - 导出的 PNG 文件名是 UUID，可读名称请打开同目录的 `manifest.json`，查看每项的 `suggestedHumanReadableName` 与 `exportedFileName` 对应关系。
+  - 深浅色截图在测试代码里带有真实像素平均亮度断言（浅色 `> 0.6`、深色 `< 0.35`），不通过会直接判测试失败，不会把浅色截图改名冒充深色。
+  - **`simulator-screenshots` 仅存在于历史 Run**（旧版独立 `simctl install` 截图 Job）。当前版本已从必需验收链中移除该 Job，`Scripts/simulator-screenshots.sh` 文件保留备查但不再被工作流调用。
+- **不同工作流的产物名差异（避免按错名字下载）**：
+  - `full-test.yml`：`environment-report`、`macos-build`（macOS `.zip`/`.dmg` 与日志）、`ios-build`（iOS 模拟器 `.zip` 与日志）、`watchos-build`（watchOS 模拟器 `.zip` 与日志）、`uitest-screenshots`、`simulator-test-results`（`build/logs/` 与 `TestResults.xcresult`）。
+  - 单独运行各构建工作流：`build-macos.yml` 上传 `macos-app-and-installer` 与 `macos-logs`；`build-ios.yml` 上传 `ios-simulator-app`（只跑 `clean build` 打 zip）与 `ios-logs-and-tests`（`build-ios.yml` 额外跑的 `xcodebuild test` 报告在 `logs/iOSTests.xcresult`）；`build-watchos.yml` 上传 `watchos-simulator-app` 与 `watchos-logs`。
 
 ## 七、修改应用源代码
 
@@ -147,23 +155,29 @@ gh run download RUN_ID
 | `simulator-test.yml` / `full-test.yml`（测试后重开机方案，`e8c43ef`） | ⚠️ 测试与截图均已真实产出，但 Job 超 15 分钟被取消 | [Run 51566887904](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566887904)（`cancelled`，墙钟约 17 分 53 秒）：`xcodebuild test` 766 秒全绿，重开机约 20 秒进入 `Booted`，但 SpringBoard/installd 未就绪导致后续 `simctl` 阻塞至超时；[Run 51566895885](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566895885)（`cancelled`，墙钟约 22 分 23 秒）：`环境检测`、`macOS`、`iOS`、`watchOS` 4 个 Job 全部 `success`（其中 `iOS` 与 `watchOS` 验证了新的计数同步 Swift 代码编译通过）；模拟器 Job `xcodebuild test` 646 秒全绿、3 张 simctl 截图与 4 张 XCUITest 附件均已真实生成上传（已下载人工核对），但收尾前撞上 15 分钟上限。根因是「单次 test 10.8~12.8 分钟 + 测试后二次冷启动安装 3~5 分钟」串行叠加超过 900 秒。随后（第 3 次修复）改为拆分为两个并行独立 Job 并为每条 `simctl` 加硬超时，复验结果见后续最新记录 |
 | `build-macos.yml`（pipefail 加固后） | ✅ 已验证 | 启用 `set -o pipefail` 后单元测试仍通过，[Run 51551942023](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551942023)（墙钟约 3 分 22 秒） |
 | `simulator-test.yml` / `full-test.yml`（当前 `main` 拆分方案 `62180dd`，第 3 次修复） | ⚠️ 部分通过（整 Run 结论 `failure`；已达 3 次重试上限，停止重跑） | 拆成两个独立并行 Job 后，**测试 Job 稳定通过**，**独立截图 Job 卡在 `simctl install`**：[Run 51574017039](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574017039)（墙钟 12 分 43 秒）与 [Run 51574025596](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574025596)（墙钟 14 分 50 秒）中，`单元测试与 XCUITest` Job 分别 **success**（752s / 731s，`xcodebuild test` 694s / 647s，3/3 单测 + 2/2 XCUITest 全过，4 张 `uitest-screenshots` 已下载人工核对）；`full-test` 其余 `环境检测`、`iOS`、`macOS`、`watchOS` 4 个 Job 也全部 **success**。但两个 `模拟器安装与深浅色截图` Job 均 **failure**（496s / 508s）：`xcodebuild build` 仅 45~69 秒成功，模拟器进入 `Booted` 且界面探测通过后，`simctl install` 连续 3 次超过 60 秒被 `run_with_timeout` 强杀（客户端被杀后服务端 `installd` 事务仍在执行/卡住，后续重试继续排队超时），脚本最终主动以退出码 1 结束而未被 15 分钟强杀。已按 `AGENTS.md`「最大重试 3 次」纪律停止重试，保留此真实状态。 |
+| `simulator-test.yml` / `full-test.yml`（方向 A：移除独立 `simctl install` Job、XCUITest 承担深浅色截图） | ⏳ 代码已提交，CI 待验证（新一轮授权上限 2 轮 CI 验证） | 当前改动：`simulator-test.yml` 精简为 1 个 `simulator-uitest` Job；`full-test.yml` 精简为 `environment` + 4 个并行 Job（共 5 个 Job）。原有 3 个 iOS 单测、4 个 macOS 单测、2 个原 XCUITest 方法及 4 张原交互截图全部保留，并新增第 3 个 XCUITest 方法 `testLightAndDarkAppearanceScreenshots` 采集 `05-light-mode-xcuitest` / `06-dark-mode-xcuitest`。深浅色通过 SwiftUI 官方 `preferredColorScheme(_:)`（仅 `-ui-testing-color-scheme light\|dark` 启动参数触发）切换，并用 `CGContext` 位图采样断言平均亮度（浅色 > 0.6、深色 < 0.35）。真实 Run 链接、耗时与截图核对结果待 CI 完成后填入。 |
 | `release-ios-testflight.yml` | ⏸ 未验证（需授权与付费账号） | 需要付费 Apple Developer Program、证书 / Profile / API Key Secrets 与受保护 Environment；本项目未购买、未配置、未触发 |
 
 ### 真实运行截图（均已在本地人工核对）
 
-以下截图在 iPhone Air（iOS 26.5 Simulator，x86_64）上真实采集，无任何合成/伪造：
+以下截图在 iPhone 模拟器（`macos-26-intel` Runner，实测为 iPhone Air · iOS 26.5 Simulator，x86_64）上真实采集，无任何合成/伪造：
 
-- **XCUITest 交互截图（4 张，最新 `62180dd`）**：来自 ✅ 通过的测试 Job，位于 Run [51574017039](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574017039) 与 Run [51574025596](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574025596) 的 **`uitest-screenshots`** Artifact（早期版本在 `simulator-screenshots` 子目录或 `build-ios.yml` 的 `ios-logs-and-tests` 中的 `.xcresult` 内）。
-- **`simctl` 独立安装截图（浅色/深色 3 张）**：已在早期 ✅ Run [51551191033](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551191033) 以及 ⚠️ Run [51566895885](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566895885)（Job 被取消前由 `if: always()` 上传的 `simulator-screenshots` Artifact）中真实生成并下载核对；当前 `62180dd` 的独立截图 Job 未能产出该组新截图。
+- **当前版本（方向 A）的截图来源**：统一来自 `uitest-screenshots` Artifact（由 `Scripts/simulator-test.sh` 在 `xcodebuild test` 通过后执行 `xcresulttool export attachments` 导出）。方向 A 首次 CI 截图待跑完后在此补充链接；当前改动尚未宣称已验证通过。
+- **历史最新代码 `62180dd` 的 4 张 XCUITest 交互截图**：来自 ✅ 通过的测试 Job，位于 Run [51574017039](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574017039) 与 Run [51574025596](https://github.com/Qiqee/apple-dev-playground/actions/runs/51574025596) 的 **`uitest-screenshots`** Artifact（已下载人工核对）。注意当时第 4 张 `04-settings-sheet` 虽在旧注释中写「深色模式」，但实际是在浅色模式下拍摄（已目验确认），方向 A 已修正该误导性注释与逻辑。
+- **历史 `simctl` 独立安装截图（浅色/深色 3 张）**：已在早期 ✅ Run [51551191033](https://github.com/Qiqee/apple-dev-playground/actions/runs/51551191033) 以及 ⚠️ Run [51566895885](https://github.com/Qiqee/apple-dev-playground/actions/runs/51566895885)（Job 被取消前由 `if: always()` 上传的 `simulator-screenshots` Artifact）中真实生成并下载核对；在 `62180dd` 的独立截图 Job 中未能产出，当前方向 A 已不再依赖该独立 Job。
 
-| 文件 | 内容 |
+| 附件逻辑名（对应 `uitest-screenshots` 内文件或历史产物） | 内容 |
 | --- | --- |
-| `01-simctl-initial.png` | 首次启动浅色模式，计数 0，显示应用版本 / iOS 26.5 / x86_64 |
-| `02-light-mode.png` | 浅色模式界面 |
-| `03-dark-mode.png` | 深色模式界面（真实切换 `simctl ui appearance dark`） |
-| `xcuitest-attachments/`（新版拆分后位于 `uitest-screenshots` Artifact） | 4 张交互截图，逻辑名依次为 `01-initial-light`（计数 0）、`02-after-increment`（点击两次 +1，计数 2）、`03-after-reset`（重置归零）、`04-settings-sheet`（进入设置页）。注意磁盘上的 PNG 文件名是 UUID，对应关系见同目录 `manifest.json` 的 `suggestedHumanReadableName` 与 `exportedFileName` 字段 |
+| `01-initial-light`（XCUITest 附件） | 初始计数 0，强制浅色外观（`preferredColorScheme(.light)`），附亮度断言 |
+| `02-after-increment`（XCUITest 附件） | 点击两次「+1」后计数为 2，浅色外观 |
+| `03-after-reset`（XCUITest 附件） | 点击「重置」后计数回到 0，浅色外观 |
+| `04-settings-sheet`（XCUITest 附件） | 点击工具栏「设置」打开「应用信息」弹窗（浅色外观，已断言弹窗文本真实出现） |
+| `05-light-mode-xcuitest`（方向 A 新增 XCUITest 附件） | 独立启动参数 `light` 下的浅色首页截图，断言平均亮度 > 0.6 |
+| `06-dark-mode-xcuitest`（方向 A 新增 XCUITest 附件） | `terminate()` 后以启动参数 `dark` 重启 App 拍摄的深色首页截图，断言平均亮度 < 0.35 |
+| `<上述名称>-luminance`（方向 A 新增文本附件） | 记录对应截图的实测平均亮度（0~1 小数），便于离线核对断言 |
+| `01-simctl-initial.png` / `02-light-mode.png` / `03-dark-mode.png`（仅历史 Run） | 旧版 `simctl` 独立安装方式采集的初始 / 浅色（`simctl ui appearance light`）/ 深色（`simctl ui appearance dark`）截图 |
 
-> `build-ios.yml` 的 `ios-logs-and-tests` Artifact 中也包含同名 XCUITest 截图附件（位于 `logs/iOSTests.xcresult`）。
+> 导出的 PNG 文件名是 UUID，对应关系见同目录 `manifest.json` 的 `suggestedHumanReadableName` 与 `exportedFileName` 字段。`build-ios.yml` 的 `ios-logs-and-tests` Artifact 中 `logs/iOSTests.xcresult` 也包含 `build-ios.yml` 自身跑测试时的 XCUITest 附件。
 
 ## 十三、官方参考资料
 

@@ -5,11 +5,12 @@
 ## 开发纪律
 
 - 小步迭代：一次只改一个功能，改完立即跑 GitHub Actions 验证。
-- 遇到编译错误：主动用 `gh run view <RUN_ID> --log-failed` 分析日志 → 修复 → 重跑，最多 3 次。
+- 遇到编译错误：主动用 `gh run view <RUN_ID> --log-failed` 分析日志 → 修复 → 重跑，默认最多 3 次；**若用户当轮指定更严格上限（如最多两次实际 CI 修复重试），严格按用户当轮上限执行**，达到上限立即停手。
 - 修改重要功能前先 `git commit`，保证可回滚。
-- 尽量提供真实运行截图（Artifacts 中的 `simulator-screenshots`）。
-- 严格区分真实测试结果与理论可行性，不虚报。
-- 不引入付费资源；不关闭安全机制；不泄露任何密钥或个人信息。
+- 尽量提供真实运行截图（当前必需产物为 Artifacts 中的 `uitest-screenshots`，由 XCUITest 真实采集并带深浅色像素亮度断言）。
+- 严格区分真实测试结果与理论可行性，不虚报；深浅色截图必须核对真实像素亮度与肉眼画面，不得把浅色图改名冒充深色图。
+- 不引入付费资源；不关闭安全机制；不泄露任何密钥或个人信息；不读取/上传用户私人服务器凭据、Notion 内容、iCloud 数据与 API Key，不在无头 CI 登录私人 Apple ID。
+- PIOS 当前处于产品规划阶段：未经用户明确授权，不创建 PIOS 正式项目/Target，不开发 PIOS 正式业务功能（技术规划仅见 `docs/pios-technology-validation-roadmap.md`）。
 
 ## 技术约定
 

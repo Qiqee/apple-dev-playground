@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 模拟器自动化测试（XCTest 单元测试 + XCUITest 交互与截图附件）
-# 说明：本脚本只跑 xcodebuild test 并导出 XCUITest 附件；simctl 独立安装与深浅色截图由
-#       Scripts/simulator-screenshots.sh 在并行独立 Job（另一台全新云端 Mac）中完成，
-#       避免「单次 test 10~13 分钟 + 测试后二次冷启动安装 3~5 分钟」叠加超过 15 分钟硬上限。
+# 说明：本脚本运行 xcodebuild test 并导出 XCUITest 附件；交互点击截图与浅色/深色截图全部由
+#       XCUITest 采集（带平均亮度断言），不再依赖独立 simctl install 截图 Job。
+#       旧的 Scripts/simulator-screenshots.sh 保留在仓库中备查，但不作为必需验收项。
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
