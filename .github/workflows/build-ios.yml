@@ -20,14 +20,16 @@ jobs:
 
       - name: 运行 iOS 单元测试
         run: |
+          set -o pipefail
           source Scripts/common.sh
           SIM_INFO="$(select_iphone_simulator)"
-          SIM_NAME="${SIM_INFO%%|*}"
+          SIM_REST="${SIM_INFO#*|}"
+          SIM_UDID="${SIM_REST%%|*}"
           xcodebuild -project AppleDevPlayground.xcodeproj \
             -scheme AppleDevPlaygroundiOS \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination "platform=iOS Simulator,name=$SIM_NAME" \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -resultBundlePath build/logs/iOSTests.xcresult \
             CODE_SIGNING_ALLOWED=NO test 2>&1 | tee build/logs/test-ios.log
 

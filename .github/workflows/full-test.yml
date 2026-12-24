@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash Scripts/build-macos.sh
       - run: |
+          set -o pipefail
           xcodebuild -project AppleDevPlayground.xcodeproj -scheme AppleDevPlaygroundMac \
             -configuration Debug -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO test 2>&1 | tee build/logs/test-macos.log

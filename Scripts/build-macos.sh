@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# 注意：所有 xcodebuild ... | tee 步骤必须在调用方或 workflow 中启用 pipefail，
+# 否则 tee 的退出码会掩盖 xcodebuild 的失败（GitHub Actions 默认 bash -e 不含 -o pipefail）。
 source "$(dirname "$0")/common.sh"
 
 generate_project

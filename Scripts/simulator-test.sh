@@ -15,9 +15,8 @@ LOG_DIR="build/logs"
 SHOT_DIR="build/screenshots"
 mkdir -p "$BUILD_DIR" "$LOG_DIR" "$SHOT_DIR"
 
-echo "==> 启动模拟器"
+echo "==> 启动模拟器（不阻塞等待完整 bootstatus，xcodebuild test 会自动等待就绪）"
 xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
-xcrun simctl bootstatus "$SIM_UDID" -b
 
 echo "==> 编译 iOS 应用与 UI 测试"
 xcodebuild \

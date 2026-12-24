@@ -20,6 +20,7 @@ jobs:
 
       - name: 运行 macOS 单元测试
         run: |
+          set -o pipefail
           xcodebuild -project AppleDevPlayground.xcodeproj \
             -scheme AppleDevPlaygroundMac \
             -configuration Debug \
