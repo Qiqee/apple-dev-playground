@@ -17,8 +17,8 @@ flowchart TB
     Bridge["iOS WCSessionBridge"]
     Receiver["watchOS WCSessionReceiver"]
   end
-  subgraph CI["GitHub Actions (macos-26 标准免费 Runner)"]
-    XG["XcodeGen 2.48.0 → .xcodeproj"]
+  subgraph CI["GitHub Actions (macos-26-intel 标准免费 Runner)"]
+    XG["XcodeGen 2.49.1 → .xcodeproj"]
     Sim["xcodebuild + xcrun simctl + XCUITest"]
     Rel["Release 签名 + TestFlight / Ad Hoc"]
   end

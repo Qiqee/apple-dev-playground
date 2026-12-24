@@ -4,7 +4,7 @@
 
 ## 一、项目事实
 
-- 所有工作流使用 GitHub 官方标准免费 macOS Runner：`macos-26`（arm64，M1 3 核 / 7 GB / 14 GB SSD，公开仓库免费且不限时长）。
+- 所有工作流默认使用 GitHub 官方标准免费 macOS Runner：`macos-26-intel`（Intel 4 核 / 14 GB 内存 / 14 GB SSD，公开仓库免费且不限时长），可通过仓库变量 `ADP_MACOS_RUNNER` 切换为 `macos-26`（arm64）等其他标准免费 Runner；严禁 Larger Runner。
 - 严禁使用 `-large` / `-xlarge` / `xcode-27-xlarge` 等 Larger Runner 或任何付费 Runner。
 - 工程由 `project.yml` 通过 XcodeGen 生成，不手工编辑 `.pbxproj`。
 - 共享业务逻辑位于 `Sources/Shared/`，四个平台（macOS、iOS、iPadOS、watchOS）复用同一份 `CounterStore` 与 `AppInfo`。

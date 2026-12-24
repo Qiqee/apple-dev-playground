@@ -13,10 +13,10 @@
 
 ## 技术约定
 
-- 工程配置：`project.yml`（XcodeGen 2.48.0），不要在公开仓库提交 `.xcodeproj`。
+- 工程配置：`project.yml`（XcodeGen 2.49.1，脚本自动下载官方预编译二进制），不要在公开仓库提交 `.xcodeproj`。
 - 共享代码：`Sources/Shared/`，平台代码分别在 `Sources/macOS/`、`Sources/iOS/`、`Sources/watchOS/`。
 - 所有 UI 关键控件必须带 `accessibilityIdentifier`，供 XCUITest 使用。
-- 工作流：`on: workflow_dispatch`，`runs-on: macos-26`，`timeout-minutes: 15`，Artifact `retention-days: 3`。
+- 工作流：`on: workflow_dispatch`，`runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}`（标准免费 Runner），`timeout-minutes: 15`，Artifact `retention-days: 3`。
 - 真机签名：`release-ios-testflight.yml` + `Scripts/release-device.sh`，仅 `main` 手动触发，使用受保护 Environment `apple-signing`。
 
 ## 常用命令
