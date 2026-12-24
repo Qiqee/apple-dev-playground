@@ -9,7 +9,7 @@ permissions:
 jobs:
   inspect:
     name: 采集云端 Mac 环境信息
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
       - name: 检出代码

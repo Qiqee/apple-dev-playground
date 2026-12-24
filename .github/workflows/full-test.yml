@@ -9,7 +9,7 @@ permissions:
 jobs:
   environment:
     name: 环境检测
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +23,7 @@ jobs:
 
   macos:
     name: macOS 构建与单元测试
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     needs: environment
     steps:
@@ -46,7 +46,7 @@ jobs:
 
   ios:
     name: iOS / iPadOS 构建与单元测试
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     needs: environment
     steps:
@@ -64,7 +64,7 @@ jobs:
 
   simulator:
     name: iPhone 模拟器 XCUITest 与截图
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     needs: ios
     steps:
@@ -82,7 +82,7 @@ jobs:
 
   watchos:
     name: watchOS 构建
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     needs: environment
     steps:

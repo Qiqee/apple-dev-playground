@@ -9,7 +9,7 @@ permissions:
 jobs:
   simulator-test:
     name: 启动模拟器 · 安装 · UI 测试 · 截图
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
       - name: 检出代码

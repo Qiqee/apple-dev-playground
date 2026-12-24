@@ -25,7 +25,7 @@ jobs:
   release:
     name: 真机签名构建与分发
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     environment:
       name: apple-signing
     timeout-minutes: 15

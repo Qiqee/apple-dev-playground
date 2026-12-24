@@ -9,7 +9,7 @@ permissions:
 jobs:
   build-ios:
     name: 编译 iOS / iPadOS 模拟器应用
-    runs-on: macos-26
+    runs-on: ${{ vars.ADP_MACOS_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
       - name: 检出代码
